@@ -1,0 +1,2658 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Звёздный Перехватчик — Классическая Аркада 80-х</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <style>
+    /* Тёплая ретро-палитра 80-х без неона */
+    :root {
+      --bg-space: #171421;
+      --bg-outer: #110e18;
+      --panel-bg: #221b2e;
+      --panel-dark: #151021;
+      --panel-card: #181326;
+      --panel-border: #d98a3c;
+      --panel-top: #f2be6b;
+      --panel-shadow: #09070f;
+      --gold: #ffd166;
+      --amber: #d98a3c;
+      --amber-bright: #ffb84d;
+      --coral: #ff7b54;
+      --cream: #fff3db;
+      --muted: #d6be9a;
+      --hp-ok: #57cc65;
+      --hp-mid: #ffd166;
+      --hp-low: #ff5c54;
+      --shield: #68a8ff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-outer);
+      color: var(--cream);
+      font-family: 'Press Start 2P', monospace;
+    }
+
+    #wrap {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--bg-outer);
+      overflow: hidden;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-space);
+      touch-action: none;
+    }
+
+    /* Верхняя аркадная панель HUD */
+    #hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+      padding: 5px 8px;
+      background-color: rgba(23, 20, 33, 0.96);
+      border-bottom: 3px solid var(--panel-border);
+      box-shadow: 0 3px 0 var(--panel-shadow);
+    }
+
+    .hud-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .hud-box {
+      background-color: var(--panel-bg);
+      border: 2px solid var(--panel-border);
+      box-shadow: inset 0 2px 0 var(--panel-top), 0 2px 0 var(--panel-shadow);
+      padding: 4px 7px;
+      line-height: 1.25;
+    }
+
+    .hud-lbl {
+      font-size: 7px;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+
+    .hud-val {
+      font-size: 8px;
+      color: var(--cream);
+    }
+
+    .bars {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 112px;
+    }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .bar-tag {
+      font-size: 7px;
+      width: 26px;
+    }
+
+    .bar-track {
+      flex: 1;
+      height: 7px;
+      background-color: #0c0914;
+      border: 2px solid #855324;
+      overflow: hidden;
+    }
+
+    #hp-fill {
+      height: 100%;
+      width: 100%;
+      background-color: var(--hp-ok);
+    }
+
+    #shield-fill {
+      height: 100%;
+      width: 0%;
+      background-color: var(--shield);
+    }
+
+    /* Аркадные кнопки */
+    .btn {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 8px;
+      text-transform: uppercase;
+      color: var(--cream);
+      background-color: #2f233b;
+      border: 2px solid var(--amber);
+      box-shadow: inset 0 2px 0 #ffe0a3, 0 3px 0 var(--panel-shadow);
+      padding: 6px 8px;
+      cursor: pointer;
+      line-height: 1.2;
+    }
+
+    .btn:hover {
+      background-color: #412f52;
+      border-color: var(--gold);
+      color: #ffffff;
+    }
+
+    .btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--panel-shadow);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-gold {
+      background-color: var(--amber);
+      color: #1a1106;
+      border-color: var(--gold);
+      box-shadow: inset 0 2px 0 #fff2c7, 0 3px 0 #855110;
+    }
+
+    .btn-gold:hover {
+      background-color: var(--gold);
+    }
+
+    .btn-coral {
+      background-color: var(--coral);
+      color: #1c0c08;
+      border-color: var(--gold);
+      box-shadow: inset 0 2px 0 #ffd4c2, 0 3px 0 #7a2614;
+    }
+
+    .btn-active {
+      background-color: #523322;
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    /* Баннер волны */
+    #wave-banner {
+      position: fixed;
+      top: 22%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 15;
+      background-color: rgba(34, 27, 46, 0.96);
+      border: 3px solid var(--gold);
+      box-shadow: 0 4px 0 var(--panel-shadow);
+      color: var(--gold);
+      font-size: clamp(10px, 2vw, 13px);
+      padding: 9px 15px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      white-space: nowrap;
+    }
+
+    #wave-banner.show {
+      opacity: 1;
+    }
+
+    /* Модальные экраны */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      background-color: rgba(11, 10, 18, 0.86);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 660px;
+      max-height: 91vh;
+      overflow-y: auto;
+      background-color: var(--panel-bg);
+      border: 3px solid var(--panel-border);
+      box-shadow: inset 0 2px 0 var(--panel-top), 0 7px 0 var(--panel-shadow);
+      padding: 14px;
+      text-align: center;
+    }
+
+    .badge {
+      display: inline-block;
+      background-color: #302338;
+      border: 2px solid var(--amber);
+      color: var(--gold);
+      font-size: 7px;
+      padding: 4px 8px;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+    }
+
+    .title {
+      font-size: clamp(12px, 2.4vw, 15px);
+      line-height: 1.4;
+      color: var(--cream);
+      text-shadow: 2px 2px 0 #120b17;
+      margin-bottom: 7px;
+      text-transform: uppercase;
+    }
+
+    .subtitle {
+      font-size: 8px;
+      line-height: 1.6;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    /* Легенда классов врагов */
+    .legend {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      background-color: var(--panel-dark);
+      border: 2px solid #7d5329;
+      padding: 8px;
+      margin-bottom: 10px;
+      text-align: left;
+      font-size: 7px;
+      line-height: 1.45;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--cream);
+    }
+
+    .swatch {
+      width: 9px;
+      height: 9px;
+      flex-shrink: 0;
+      border: 1px solid var(--cream);
+    }
+
+    .diff-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+
+    .diff-grid .btn {
+      width: 100%;
+      padding: 8px 5px;
+      font-size: 8px;
+    }
+
+    .menu-actions {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+
+    .menu-actions .btn {
+      width: 100%;
+      padding: 9px 6px;
+      font-size: 8px;
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+
+    .stack .btn {
+      width: 100%;
+      padding: 9px 10px;
+      font-size: 8px;
+    }
+
+    .records {
+      background-color: var(--panel-dark);
+      border: 2px solid #7d5329;
+      padding: 8px 10px;
+      text-align: left;
+    }
+
+    .records-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 8px;
+      color: var(--gold);
+      margin-bottom: 6px;
+    }
+
+    .record-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 8px;
+      line-height: 1.45;
+      padding: 4px;
+      border-bottom: 1px solid #2b2038;
+    }
+
+    .record-row:last-child {
+      border-bottom: none;
+    }
+
+    /* Магазин на 30 покупок */
+    .shop-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background-color: var(--panel-dark);
+      border: 2px solid var(--panel-border);
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      text-align: left;
+    }
+
+    .filter-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+
+    .filter-tabs .btn {
+      width: 100%;
+      padding: 7px 4px;
+      font-size: 7px;
+    }
+
+    .catalog-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+      margin-bottom: 12px;
+      text-align: left;
+    }
+
+    .catalog-card {
+      background-color: var(--panel-card);
+      border: 2px solid #8c5a2b;
+      padding: 8px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 7px;
+    }
+
+    .catalog-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .catalog-title {
+      font-size: 8px;
+      color: var(--cream);
+      line-height: 1.35;
+    }
+
+    .paint-chip {
+      width: 12px;
+      height: 12px;
+      flex-shrink: 0;
+      border: 1px solid var(--cream);
+    }
+
+    .catalog-desc {
+      font-size: 7px;
+      color: var(--muted);
+      line-height: 1.45;
+      margin-bottom: 4px;
+    }
+
+    .catalog-meta {
+      font-size: 7px;
+      color: var(--gold);
+    }
+
+    .catalog-foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+    }
+
+    .catalog-btn {
+      padding: 6px 7px;
+      font-size: 7px;
+    }
+
+    /* Экран 30 миссий */
+    .missions-summary {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background-color: var(--panel-dark);
+      border: 2px solid var(--panel-border);
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      font-size: 8px;
+    }
+
+    .missions-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+      margin-bottom: 12px;
+      text-align: left;
+    }
+
+    .mission-card {
+      background-color: var(--panel-card);
+      border: 2px solid #7d5329;
+      padding: 8px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .mission-card.done {
+      border-color: #4ec970;
+    }
+
+    .mission-title {
+      font-size: 7px;
+      color: var(--gold);
+      line-height: 1.4;
+      margin-bottom: 3px;
+    }
+
+    .mission-desc {
+      font-size: 7px;
+      color: var(--cream);
+      line-height: 1.4;
+      margin-bottom: 5px;
+    }
+
+    .m-bar-track {
+      width: 100%;
+      height: 7px;
+      background-color: #0c0914;
+      border: 1px solid #6e4822;
+      overflow: hidden;
+      margin-bottom: 4px;
+    }
+
+    .m-bar-fill {
+      height: 100%;
+      background-color: var(--amber-bright);
+    }
+
+    .mission-card.done .m-bar-fill {
+      background-color: var(--hp-ok);
+    }
+
+    .mission-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 7px;
+    }
+
+    .mission-claim {
+      padding: 5px 7px;
+      font-size: 7px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+      margin-bottom: 12px;
+    }
+
+    .stat-box {
+      background-color: var(--panel-dark);
+      border: 2px solid #7d5329;
+      padding: 8px 5px;
+    }
+
+    .stat-num {
+      font-size: 9px;
+      color: var(--gold);
+      margin-bottom: 4px;
+    }
+
+    .stat-lbl {
+      font-size: 7px;
+      color: var(--muted);
+    }
+
+    @media (max-width: 680px) {
+      .menu-actions,
+      .catalog-grid,
+      .missions-list,
+      .legend {
+        grid-template-columns: 1fr;
+      }
+      .filter-tabs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      #hud {
+        padding: 4px 6px;
+        gap: 4px;
+      }
+      .hud-box {
+        padding: 3px 6px;
+      }
+      .bars {
+        min-width: 92px;
+      }
+      .btn {
+        padding: 6px 7px;
+        font-size: 7px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="wrap">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Верхняя аркадная панель HUD -->
+    <header id="hud">
+      <div class="hud-group">
+        <div class="hud-box bars">
+          <div class="bar-row">
+            <span class="bar-tag" style="color: #57cc65;">БРН</span>
+            <div class="bar-track"><div id="hp-fill"></div></div>
+          </div>
+          <div class="bar-row">
+            <span class="bar-tag" style="color: #68a8ff;">ЩИТ</span>
+            <div class="bar-track"><div id="shield-fill"></div></div>
+          </div>
+        </div>
+
+        <div class="hud-box">
+          <div class="hud-lbl">ФУЛЛ / СЕРИЯ</div>
+          <div id="hud-paint" class="hud-val" style="color: #ffd166;">x1.0 • ЯНТАРЬ</div>
+        </div>
+
+        <div class="hud-box">
+          <div class="hud-lbl">Волна</div>
+          <div id="hud-wave" class="hud-val">1</div>
+        </div>
+
+        <div class="hud-box">
+          <div class="hud-lbl">Кредиты</div>
+          <div id="hud-credits" class="hud-val" style="color: #ffd166;">0</div>
+        </div>
+
+        <div class="hud-box">
+          <div class="hud-lbl">Очки</div>
+          <div id="hud-score" class="hud-val">0</div>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <button id="btn-hud-shock" class="btn btn-coral" type="button">УДАР [SPACE] (0)</button>
+        <button id="btn-hud-shop" class="btn btn-gold" type="button">Ангар (30)</button>
+        <button id="btn-hud-missions" class="btn" type="button">Миссии (30)</button>
+        <button id="btn-hud-sound" class="btn" type="button">ЗВК: ВКЛ</button>
+        <button id="btn-hud-pause" class="btn" type="button">ПАУЗА</button>
+      </div>
+    </header>
+
+    <div id="wave-banner">ВОЛНА 1</div>
+
+    <!-- Главное меню -->
+    <section id="screen-menu" class="overlay">
+      <div class="modal">
+        <div class="badge">Классическая Аркада 1985</div>
+        <h1 class="title">Звёздный Перехватчик</h1>
+        <p class="subtitle">Управляйте мышью, касанием или стрелками/WASD. Жмите SPACE для ударной волны, собирайте бонусы на ФУЛЛ и меняйте окраску!</p>
+
+        <div class="legend">
+          <div class="legend-item"><span class="swatch" style="background:#57cc65;"></span><span>ЗЕЛЁНЫЙ: Быстрый разведчик</span></div>
+          <div class="legend-item"><span class="swatch" style="background:#ffd166;"></span><span>ЖЁЛТЫЙ: Манёвренный стрелок</span></div>
+          <div class="legend-item"><span class="swatch" style="background:#ff5447;"></span><span>КРАСНЫЙ: Крепкий тяжёлый корабль</span></div>
+          <div class="legend-item"><span class="swatch" style="background:#59a5ff;"></span><span>СИНИЙ: Уклонист от пуль</span></div>
+        </div>
+
+        <div class="hud-lbl" style="margin-bottom: 6px; text-align: center;">Уровень сложности</div>
+        <div class="diff-grid">
+          <button id="diff-easy" class="btn diff-btn" type="button">ЛЁГКИЙ</button>
+          <button id="diff-normal" class="btn diff-btn active" type="button">НОРМА</button>
+          <button id="diff-hard" class="btn diff-btn" type="button">СЛОЖНЫЙ</button>
+        </div>
+
+        <div class="stack">
+          <button id="btn-start" class="btn btn-gold" type="button">Начать вылет</button>
+        </div>
+
+        <div class="menu-actions">
+          <button id="btn-menu-shop" class="btn" type="button">Магазин (30)</button>
+          <button id="btn-menu-missions" class="btn" type="button">Миссии (30)</button>
+          <button id="btn-menu-credits" class="btn btn-coral" type="button">+500 КР</button>
+        </div>
+
+        <div class="records">
+          <div class="records-head">
+            <span>Таблица рекордов</span>
+            <span>ТОП-5</span>
+          </div>
+          <div id="menu-records"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Магазин на 30 покупок -->
+    <section id="screen-shop" class="overlay hidden">
+      <div class="modal">
+        <div class="badge">Орбитальный Док • 30 Позиций</div>
+        <h2 class="title">Магазин и Ангар</h2>
+
+        <div class="shop-bar">
+          <div>
+            <div class="hud-lbl">Баланс пилота</div>
+            <div id="shop-credits" class="hud-val" style="color: #ffd166; font-size: 10px;">0 КР</div>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button id="btn-shop-missions" class="btn" type="button">Миссии (30)</button>
+            <button id="btn-grant-credits" class="btn btn-coral" type="button">+500 КР</button>
+          </div>
+        </div>
+
+        <div class="filter-tabs" id="shop-filters">
+          <button class="btn btn-active" type="button" data-filter="all">ВСЕ (30)</button>
+          <button class="btn" type="button" data-filter="systems">СИСТЕМЫ (10)</button>
+          <button class="btn" type="button" data-filter="paints">ОКРАСКИ (10)</button>
+          <button class="btn" type="button" data-filter="fun">ФАНО-МОДЫ (10)</button>
+        </div>
+
+        <div id="shop-list" class="catalog-grid"></div>
+
+        <div class="stack" style="margin-bottom: 0;">
+          <button id="btn-shop-back" class="btn btn-gold" type="button">Вернуться</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Экран 30 миссий -->
+    <section id="screen-missions" class="overlay hidden">
+      <div class="modal">
+        <div class="badge">Штаб Эскадрильи • 30 Заданий</div>
+        <h2 class="title">Миссии и Награды</h2>
+
+        <div class="missions-summary">
+          <div>ВЫПОЛНЕНО: <span id="missions-done-count" style="color:#57cc65;">0 / 30</span></div>
+          <div>ГОТОВО К ПОЛУЧЕНИЮ: <span id="missions-claimable-count" style="color:#ffd166;">0</span></div>
+          <button id="btn-missions-shop" class="btn" type="button">В Магазин</button>
+        </div>
+
+        <div id="missions-list" class="missions-list"></div>
+
+        <div class="stack" style="margin-bottom: 0;">
+          <button id="btn-missions-back" class="btn btn-gold" type="button">Вернуться</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Пауза -->
+    <section id="screen-pause" class="overlay hidden">
+      <div class="modal" style="max-width: 420px;">
+        <div class="badge">Вылет приостановлен</div>
+        <h2 class="title">Пауза</h2>
+        <p class="subtitle">Двигатели перехватчика в режиме ожидания.</p>
+        <div class="stack" style="margin-bottom: 0;">
+          <button id="btn-resume" class="btn btn-gold" type="button">Продолжить</button>
+          <button id="btn-pause-shop" class="btn" type="button">Магазин (30)</button>
+          <button id="btn-pause-missions" class="btn" type="button">Миссии (30)</button>
+          <button id="btn-restart" class="btn" type="button">Начать заново</button>
+          <button id="btn-pause-menu" class="btn" type="button">В меню</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Конец игры -->
+    <section id="screen-gameover" class="overlay hidden">
+      <div class="modal" style="max-width: 480px;">
+        <div class="badge" style="border-color: #d9383a; color: #ff8587;">Корабль потерян</div>
+        <h2 class="title">Вылет окончен</h2>
+        <p id="gameover-sub" class="subtitle">Результаты и прогресс миссий сохранены.</p>
+
+        <div class="stats">
+          <div class="stat-box">
+            <div id="end-score" class="stat-num">0</div>
+            <div class="stat-lbl">Очки</div>
+          </div>
+          <div class="stat-box">
+            <div id="end-wave" class="stat-num" style="color: #68a8ff;">1</div>
+            <div class="stat-lbl">Волна</div>
+          </div>
+          <div class="stat-box">
+            <div id="end-kills" class="stat-num" style="color: #57cc65;">0</div>
+            <div class="stat-lbl">Сбито</div>
+          </div>
+        </div>
+
+        <div class="stack">
+          <button id="btn-again" class="btn btn-gold" type="button">Новый вылет</button>
+          <button id="btn-end-shop" class="btn" type="button">Магазин (30)</button>
+          <button id="btn-end-missions" class="btn" type="button">Миссии (30)</button>
+          <button id="btn-end-menu" class="btn" type="button">В меню</button>
+        </div>
+
+        <div class="records">
+          <div class="records-head">
+            <span>Таблица рекордов</span>
+            <span>ТОП-5</span>
+          </div>
+          <div id="end-records"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // --- 1. ССЫЛКИ НА DOM ---
+      const dom = {
+        canvas: document.getElementById('gameCanvas'),
+        hpFill: document.getElementById('hp-fill'),
+        shieldFill: document.getElementById('shield-fill'),
+        hudPaint: document.getElementById('hud-paint'),
+        hudWave: document.getElementById('hud-wave'),
+        hudCredits: document.getElementById('hud-credits'),
+        hudScore: document.getElementById('hud-score'),
+        btnHudShock: document.getElementById('btn-hud-shock'),
+        btnHudShop: document.getElementById('btn-hud-shop'),
+        btnHudMissions: document.getElementById('btn-hud-missions'),
+        btnHudSound: document.getElementById('btn-hud-sound'),
+        btnHudPause: document.getElementById('btn-hud-pause'),
+        waveBanner: document.getElementById('wave-banner'),
+
+        screenMenu: document.getElementById('screen-menu'),
+        screenShop: document.getElementById('screen-shop'),
+        screenMissions: document.getElementById('screen-missions'),
+        screenPause: document.getElementById('screen-pause'),
+        screenGameover: document.getElementById('screen-gameover'),
+
+        diffEasy: document.getElementById('diff-easy'),
+        diffNormal: document.getElementById('diff-normal'),
+        diffHard: document.getElementById('diff-hard'),
+
+        btnStart: document.getElementById('btn-start'),
+        btnMenuShop: document.getElementById('btn-menu-shop'),
+        btnMenuMissions: document.getElementById('btn-menu-missions'),
+        btnMenuCredits: document.getElementById('btn-menu-credits'),
+        menuRecords: document.getElementById('menu-records'),
+
+        shopCredits: document.getElementById('shop-credits'),
+        btnGrantCredits: document.getElementById('btn-grant-credits'),
+        btnShopMissions: document.getElementById('btn-shop-missions'),
+        shopFilters: document.getElementById('shop-filters'),
+        shopList: document.getElementById('shop-list'),
+        btnShopBack: document.getElementById('btn-shop-back'),
+
+        missionsDoneCount: document.getElementById('missions-done-count'),
+        missionsClaimableCount: document.getElementById('missions-claimable-count'),
+        btnMissionsShop: document.getElementById('btn-missions-shop'),
+        missionsList: document.getElementById('missions-list'),
+        btnMissionsBack: document.getElementById('btn-missions-back'),
+
+        btnResume: document.getElementById('btn-resume'),
+        btnPauseShop: document.getElementById('btn-pause-shop'),
+        btnPauseMissions: document.getElementById('btn-pause-missions'),
+        btnRestart: document.getElementById('btn-restart'),
+        btnPauseMenu: document.getElementById('btn-pause-menu'),
+
+        gameoverSub: document.getElementById('gameover-sub'),
+        endScore: document.getElementById('end-score'),
+        endWave: document.getElementById('end-wave'),
+        endKills: document.getElementById('end-kills'),
+        btnAgain: document.getElementById('btn-again'),
+        btnEndShop: document.getElementById('btn-end-shop'),
+        btnEndMissions: document.getElementById('btn-end-missions'),
+        btnEndMenu: document.getElementById('btn-end-menu'),
+        endRecords: document.getElementById('end-records')
+      };
+
+      const ctx = dom.canvas ? dom.canvas.getContext('2d') : null;
+
+      // --- 2. НАСТРОЙКИ СЛОЖНОСТИ, ОКРАСОК, 30 ПОКУПОК И 30 МИССИЙ ---
+      const DIFFICULTIES = {
+        easy: {
+          label: 'ЛЁГКИЙ',
+          hpMult: 1.35,
+          enemyHpMult: 0.72,
+          enemySpeedMult: 0.82,
+          dropChance: 0.65,
+          creditMult: 1.15,
+          scoreMult: 0.85
+        },
+        normal: {
+          label: 'НОРМА',
+          hpMult: 1.1,
+          enemyHpMult: 0.95,
+          enemySpeedMult: 0.96,
+          dropChance: 0.56,
+          creditMult: 1.0,
+          scoreMult: 1.0
+        },
+        hard: {
+          label: 'СЛОЖНЫЙ',
+          hpMult: 0.92,
+          enemyHpMult: 1.25,
+          enemySpeedMult: 1.18,
+          dropChance: 0.52,
+          creditMult: 1.35,
+          scoreMult: 1.5
+        }
+      };
+
+      // 10 окрасок корабля в магазине (каждая также может быть выбрана активной/стартовой)
+      const PAINTS_CATALOG = [
+        { id: 'paint_amber',   name: 'ЯНТАРЬ-85',    desc: 'Тёплый янтарный корпус перехватчика.',  cost: 0,   hull: '#d98a3c', wing: '#8c4a27', cockpit: '#68a8ff', flame: '#ff9f43', tip: '#fff3db' },
+        { id: 'paint_gold',    name: 'ЗОЛОТОЙ КРЕЙС', desc: 'Парадная золотая обшивка эскадрильи.',  cost: 120, hull: '#ffd166', wing: '#a86e1c', cockpit: '#68d8ff', flame: '#ff7b54', tip: '#fff3db' },
+        { id: 'paint_coral',   name: 'КОРАЛЛ-РАШ',   desc: 'Яркий кораллово-оранжевый камуфляж.',   cost: 150, hull: '#ff7b54', wing: '#9e3322', cockpit: '#ffd166', flame: '#ffb84d', tip: '#fff3db' },
+        { id: 'paint_emerald', name: 'ИЗУМРУД-9',    desc: 'Секторный изумрудный сплав брони.',     cost: 180, hull: '#57cc65', wing: '#27783c', cockpit: '#ffd166', flame: '#ff9f43', tip: '#fff3db' },
+        { id: 'paint_cobalt',  name: 'ЛАЗУРЬ-X',     desc: 'Глубокий синий цвет перехватчиков.',     cost: 210, hull: '#59a5ff', wing: '#285596', cockpit: '#ffd166', flame: '#ffb84d', tip: '#fff3db' },
+        { id: 'paint_ruby',    name: 'РУБИН-ШТОРМ',  desc: 'Алый корпус ударного звена.',           cost: 240, hull: '#ff5c6c', wing: '#9c2434', cockpit: '#ffd166', flame: '#ff9e44', tip: '#fff3db' },
+        { id: 'paint_cream',   name: 'КРЕМ-СЛИВКИ',  desc: 'Мягкая кремовая классика ретро-эпохи.',  cost: 270, hull: '#ffe0a3', wing: '#b8864b', cockpit: '#59a5ff', flame: '#ff7b54', tip: '#ffffff' },
+        { id: 'paint_copper',  name: 'МЕДНЫЙ ГРОМ',  desc: 'Кованая медь с тёплым отливом.',        cost: 300, hull: '#e38d5b', wing: '#7d3d1d', cockpit: '#ffd166', flame: '#ffd166', tip: '#fff3db' },
+        { id: 'paint_plum',    name: 'СЛИВОВЫЙ РАЙ', desc: 'Сливовый корпус с золотой отделкой.',    cost: 340, hull: '#a86ca8', wing: '#573057', cockpit: '#ffd166', flame: '#ff9f43', tip: '#fff3db' },
+        { id: 'paint_chrome',  name: 'СТАЛЬ-80',     desc: 'Хромированная сталь аркадных автоматов.', cost: 390, hull: '#b5c2cf', wing: '#566270', cockpit: '#ff7b54', flame: '#ffd166', tip: '#ffffff' }
+      ];
+
+      // 10 системных улучшений корабля (включая заряды ударной волны!)
+      const SYSTEMS_CATALOG = [
+        { id: 'sys_cannons',   name: 'ПУШКИ',         desc: 'Увеличивает урон и темп стрельбы.',     baseCost: 75,  stepCost: 55,  maxLevel: 5 },
+        { id: 'sys_armor',     name: 'БРОНЯ',         desc: 'Повышает запас прочности корпуса.',      baseCost: 75,  stepCost: 55,  maxLevel: 5 },
+        { id: 'sys_engines',   name: 'ДВИГАТЕЛЬ',     desc: 'Повышает скорость полёта корабля.',      baseCost: 65,  stepCost: 45,  maxLevel: 5 },
+        { id: 'sys_shield',    name: 'ЭНЕРГОЩИТ',    desc: 'Даёт защитный барьер в бою.',           baseCost: 85,  stepCost: 65,  maxLevel: 5 },
+        { id: 'sys_magnet',    name: 'МАГНИТ КР',     desc: 'Притягивает монеты и бонусы издалека.', baseCost: 60,  stepCost: 45,  maxLevel: 5 },
+        { id: 'sys_triple',    name: 'ТРОЙНОЙ ЗАЛП',  desc: 'Дополнительные лучи к залпу.',          baseCost: 120, stepCost: 90,  maxLevel: 4 },
+        { id: 'sys_shock_cap', name: 'БАТАРЕЯ УДАРА', desc: 'Максимум зарядов ударной волны [SPACE].',baseCost: 110, stepCost: 85,  maxLevel: 5 },
+        { id: 'sys_shock_pow', name: 'СИЛА УДАРА',    desc: 'Урон и радиус ударной волны по врагам.', baseCost: 125, stepCost: 95,  maxLevel: 4 },
+        { id: 'sys_repair_kit',name: 'РЕМКОМПЛЕКТ',   desc: 'Мгновенно чинит +45 брони сейчас.',     baseCost: 70,  stepCost: 40,  maxLevel: 99, consumable: 'repair' },
+        { id: 'sys_shock_cell',name: 'ЯЧЕЙКА УДАРА',  desc: 'Добавляет +1 заряд ударной волны сейчас.',baseCost: 85,  stepCost: 45,  maxLevel: 99, consumable: 'shock' }
+      ];
+
+      // 10 весёлых фано-модов
+      const FUN_CATALOG = [
+        { id: 'fun_disco',     name: 'ДИСКО-ФУЛЛ',    desc: 'При каждом ФУЛЛ-подборе запускает салют искр!',  cost: 140 },
+        { id: 'fun_big_shots', name: 'ТОЛСТЫЕ ЛУЧИ',  desc: 'Ваши снаряды становятся крупнее и жирнее.',      cost: 160 },
+        { id: 'fun_turbo_plm', name: 'ФАКЕЛ-80',      desc: 'Длинное весёлое пламя из обоих сопел.',          cost: 150 },
+        { id: 'fun_lucky_cr',  name: 'ЗОЛОТОЙ ДОЖДИК',desc: 'Монеты с врагов приносят больше кредитов.',      cost: 190 },
+        { id: 'fun_hyper_spd', name: 'ТУРБО-РЫВОК',   desc: 'Дополнительная бодрость при управлении.',        cost: 175 },
+        { id: 'fun_double_hp', name: 'ТИТАН-БОНУС',   desc: 'Лечебные капсулы восстанавливают больше БРН.',  cost: 200 },
+        { id: 'fun_wide_wing', name: 'КРЫЛЬЯ АСА',    desc: 'Широкий размах крыльев перехватчика.',          cost: 165 },
+        { id: 'fun_combo_pro', name: 'МАСТЕР СЕРИЙ',  desc: 'Серия ФУЛЛ держится дольше и разгоняется бодрее.', cost: 220 },
+        { id: 'fun_plasma_fx', name: 'ТРЁХЦВЕТКА',    desc: 'Снаряды чередуют тёплые оттенки.',              cost: 185 },
+        { id: 'fun_arc_party', name: 'АРКАДНЫЙ УГАР', desc: 'Весёлый бонус очков за сбитых уклонистов.',     cost: 230 }
+      ];
+
+      // 30 миссий с наградами в кредитах
+      const MISSIONS_DEFS = [
+        { id: 'm01', title: 'ПЕРВЫЙ ВЫЛЕТ',     desc: 'Сбейте 5 врагов',              stat: 'kills',       target: 5,    reward: 80 },
+        { id: 'm02', title: 'ОХОТНИК НА ФЛОТ',   desc: 'Сбейте 15 врагов',             stat: 'kills',       target: 15,   reward: 120 },
+        { id: 'm03', title: 'ГРОЗА СЕКТОРА',    desc: 'Сбейте 35 врагов',             stat: 'kills',       target: 35,   reward: 180 },
+        { id: 'm04', title: 'КОРОЛЬ АРКАДЫ',    desc: 'Сбейте 70 врагов',             stat: 'kills',       target: 70,   reward: 260 },
+        { id: 'm05', title: 'ЛЕГЕНДА КОСМОСА',  desc: 'Сбейте 120 врагов',            stat: 'kills',       target: 120,  reward: 380 },
+
+        { id: 'm06', title: 'УКЛОНИСТ ПОЙМАН',  desc: 'Сбейте 3 синих уклониста',     stat: 'dodgers',     target: 3,    reward: 110 },
+        { id: 'm07', title: 'НЕ ПРОМАХНУТЬСЯ',  desc: 'Сбейте 10 синих уклонистов',    stat: 'dodgers',     target: 10,   reward: 190 },
+        { id: 'm08', title: 'АС ПО УКЛОНИСТАМ', desc: 'Сбейте 25 синих уклонистов',    stat: 'dodgers',     target: 25,   reward: 320 },
+        { id: 'm09', title: 'ОХОТНИК НА КРАСНЫХ',desc: 'Сбейте 8 красных кораблей',    stat: 'heavies',     target: 8,    reward: 150 },
+        { id: 'm10', title: 'ТЯЖЁЛЫЙ УДАР',     desc: 'Сбейте 20 красных кораблей',   stat: 'heavies',     target: 20,   reward: 280 },
+
+        { id: 'm11', title: 'ВОЛНА 2',          desc: 'Дойдите до 2 волны',           stat: 'maxWave',     target: 2,    reward: 90 },
+        { id: 'm12', title: 'ВОЛНА 4',          desc: 'Дойдите до 4 волны',           stat: 'maxWave',     target: 4,    reward: 150 },
+        { id: 'm13', title: 'ВОЛНА 7',          desc: 'Дойдите до 7 волны',           stat: 'maxWave',     target: 7,    reward: 240 },
+        { id: 'm14', title: 'ВОЛНА 10',         desc: 'Дойдите до 10 волны',          stat: 'maxWave',     target: 10,   reward: 360 },
+        { id: 'm15', title: 'БОСС ПОВЕРЖЕН',    desc: 'Сбейте 1 флагман-босса',       stat: 'bosses',      target: 1,    reward: 220 },
+
+        { id: 'm16', title: 'ДВА ФЛАГМАНА',     desc: 'Сбейте 3 флагман-босса',       stat: 'bosses',      target: 3,    reward: 400 },
+        { id: 'm17', title: 'УДАРНАЯ ВОЛНА',    desc: 'Примените ударную волну 2 р.', stat: 'shocks',      target: 2,    reward: 110 },
+        { id: 'm18', title: 'ШТОРМ [SPACE]',    desc: 'Примените ударную волну 8 р.', stat: 'shocks',      target: 8,    reward: 210 },
+        { id: 'm19', title: 'ЭМИ-МАСТЕР',       desc: 'Примените ударную волну 20 р.',stat: 'shocks',      target: 20,   reward: 340 },
+        { id: 'm20', title: 'ПЕРВЫЙ ФУЛЛ',      desc: 'Активируйте ФУЛЛ 5 раз',       stat: 'fulls',       target: 5,    reward: 100 },
+
+        { id: 'm21', title: 'СМЕНА ЦВЕТА',      desc: 'Активируйте ФУЛЛ 20 раз',      stat: 'fulls',       target: 20,   reward: 190 },
+        { id: 'm22', title: 'РАДУГА ФУЛЛ',      desc: 'Активируйте ФУЛЛ 50 раз',      stat: 'fulls',       target: 50,   reward: 330 },
+        { id: 'm23', title: 'СЕРИЯ x2',         desc: 'Разгоните серию ФУЛЛ до x2.0', stat: 'maxStreakX10',target: 20,   reward: 140 },
+        { id: 'm24', title: 'СЕРИЯ x3',         desc: 'Разгоните серию ФУЛЛ до x3.0', stat: 'maxStreakX10',target: 30,   reward: 290 },
+        { id: 'm25', title: 'СБОРЩИК МОНЕТ',    desc: 'Соберите 150 кредитов',        stat: 'creditsEarned',target: 150, reward: 120 },
+
+        { id: 'm26', title: 'КАЗНАЧЕЙ',         desc: 'Соберите 500 кредитов',        stat: 'creditsEarned',target: 500, reward: 230 },
+        { id: 'm27', title: 'МАГНАТ СЕКТОРА',   desc: 'Соберите 1200 кредитов',       stat: 'creditsEarned',target: 1200,reward: 420 },
+        { id: 'm28', title: 'ПЕРВЫЕ 1500 ОЧКОВ',desc: 'Наберите 1500 очков за вылет', stat: 'bestScore',   target: 1500, reward: 140 },
+        { id: 'm29', title: '5000 ОЧКОВ',       desc: 'Наберите 5000 очков за вылет', stat: 'bestScore',   target: 5000, reward: 270 },
+        { id: 'm30', title: '12000 ОЧКОВ',      desc: 'Наберите 12000 очков за вылет',stat: 'bestScore',   target: 12000,reward: 500 }
+      ];
+
+      const STORAGE_KEY = 'star_interceptor_80s_v4_save';
+      const MAX_SHOTS = 80;
+      const MAX_ENEMIES = 24;
+      const MAX_PICKUPS = 26;
+      const MAX_SPARKS = 75;
+      const MAX_POPUPS = 16;
+
+      function createDefaultSave() {
+        const claimed = {};
+        for (const m of MISSIONS_DEFS) claimed[m.id] = false;
+        return {
+          credits: 250,
+          difficulty: 'normal',
+          soundEnabled: true,
+          shopFilter: 'all',
+          selectedPaint: 'paint_amber',
+          ownedPaints: { paint_amber: true },
+          ownedFun: {},
+          levels: {
+            sys_cannons: 1,
+            sys_armor: 1,
+            sys_engines: 1,
+            sys_shield: 0,
+            sys_magnet: 1,
+            sys_triple: 0,
+            sys_shock_cap: 1,
+            sys_shock_pow: 1
+          },
+          stats: {
+            kills: 0,
+            dodgers: 0,
+            heavies: 0,
+            maxWave: 1,
+            bosses: 0,
+            shocks: 0,
+            fulls: 0,
+            maxStreakX10: 10,
+            creditsEarned: 0,
+            bestScore: 0
+          },
+          claimedMissions: claimed,
+          records: []
+        };
+      }
+
+      let save = createDefaultSave();
+
+      function saveStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+        } catch (_) {}
+      }
+
+      function loadStorage() {
+        const def = createDefaultSave();
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            save = def;
+            return;
+          }
+          const p = JSON.parse(raw);
+          save = {
+            credits: typeof p.credits === 'number' && Number.isFinite(p.credits) ? Math.max(0, Math.floor(p.credits)) : def.credits,
+            difficulty: DIFFICULTIES[p.difficulty] ? p.difficulty : def.difficulty,
+            soundEnabled: typeof p.soundEnabled === 'boolean' ? p.soundEnabled : def.soundEnabled,
+            shopFilter: ['all', 'systems', 'paints', 'fun'].includes(p.shopFilter) ? p.shopFilter : 'all',
+            selectedPaint: PAINTS_CATALOG.some(x => x.id === p.selectedPaint) ? p.selectedPaint : 'paint_amber',
+            ownedPaints: Object.assign({}, def.ownedPaints, p.ownedPaints || {}),
+            ownedFun: Object.assign({}, def.ownedFun, p.ownedFun || {}),
+            levels: Object.assign({}, def.levels, p.levels || {}),
+            stats: Object.assign({}, def.stats, p.stats || {}),
+            claimedMissions: Object.assign({}, def.claimedMissions, p.claimedMissions || {}),
+            records: Array.isArray(p.records) ? p.records.slice(0, 5) : []
+          };
+          save.ownedPaints.paint_amber = true;
+        } catch (_) {
+          save = def;
+        }
+      }
+
+      // --- 3. СОСТОЯНИЕ ИГРЫ ---
+      const state = {
+        screen: 'MENU',
+        returnScreen: 'MENU',
+        score: 0,
+        wave: 1,
+        kills: 0,
+        spawnedInWave: 0,
+        waveQuota: 8,
+        wavePauseTimer: 0,
+        bossSpawned: false,
+        spawnTimer: 0.45,
+        bannerTimer: 0,
+
+        // Серия «ФУЛЛ» и смена окрасок
+        fullCount: 0,
+        fullStreak: 1.0,
+        fullStreakTimer: 0,
+        fullFlashTimer: 0,
+        paintCycleOffset: 0,
+
+        // Ударная волна
+        shockCharges: 1,
+        shockWaves: [],
+
+        pointerDown: false,
+        pointerX: 0,
+        pointerY: 0,
+        keys: Object.create(null),
+        stars: [],
+        planets: [],
+        player: {
+          x: 400,
+          y: 500,
+          w: 38,
+          h: 42,
+          hp: 110,
+          maxHp: 110,
+          shield: 0,
+          maxShield: 0,
+          fireCooldown: 0,
+          invulnTimer: 0,
+          tripleTimer: 0
+        },
+        playerShots: [],
+        enemyShots: [],
+        enemies: [],
+        pickups: [],
+        sparks: [],
+        popups: [],
+        lastTimestamp: 0
+      };
+
+      // --- 4. 8-БИТНЫЙ СИНТЕЗАТОР WEB AUDIO API ---
+      const audio = {
+        ctx: null,
+        unlock() {
+          if (!save.soundEnabled) return null;
+          try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return null;
+            if (!this.ctx) this.ctx = new AudioCtx();
+            if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+            return this.ctx;
+          } catch (_) {
+            return null;
+          }
+        },
+        tone(startFreq, endFreq, duration, type, gainVal) {
+          if (!save.soundEnabled) return;
+          try {
+            const ctx = this.unlock();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = type || 'square';
+            osc.frequency.setValueAtTime(startFreq, now);
+            if (endFreq && endFreq !== startFreq) {
+              osc.frequency.exponentialRampToValueAtTime(Math.max(30, endFreq), now + duration);
+            }
+            gain.gain.setValueAtTime(gainVal || 0.06, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration);
+          } catch (_) {}
+        },
+        shoot(triple) { this.tone(triple ? 960 : 760, 175, 0.07, 'square', 0.045); },
+        enemyShot() { this.tone(310, 115, 0.09, 'sawtooth', 0.035); },
+        dodge() { this.tone(540, 820, 0.05, 'triangle', 0.035); },
+        shock() { this.tone(240, 52, 0.28, 'sawtooth', 0.085); },
+        explode(big) { this.tone(big ? 135 : 210, 40, big ? 0.25 : 0.14, 'sawtooth', big ? 0.08 : 0.06); },
+        pickup() { this.tone(587, 1046, 0.09, 'square', 0.055); },
+        hurt() { this.tone(185, 62, 0.12, 'sawtooth', 0.07); },
+        buy() { this.tone(523, 1046, 0.11, 'square', 0.06); },
+        wave() { this.tone(440, 880, 0.13, 'square', 0.05); }
+      };
+
+      // --- 5. ОХРАНА МИССИЙ И РЕКОРДОВ ---
+      function syncMissionStats(runScore, runWave) {
+        if (typeof runScore === 'number') {
+          save.stats.bestScore = Math.max(save.stats.bestScore || 0, Math.floor(runScore));
+        }
+        if (typeof runWave === 'number') {
+          save.stats.maxWave = Math.max(save.stats.maxWave || 1, Math.floor(runWave));
+        }
+        const streakX10 = Math.round(state.fullStreak * 10);
+        save.stats.maxStreakX10 = Math.max(save.stats.maxStreakX10 || 10, streakX10);
+      }
+
+      function getMissionValue(m) {
+        syncMissionStats(state.score, state.wave);
+        return save.stats[m.stat] || 0;
+      }
+
+      function countClaimableMissions() {
+        let count = 0;
+        for (const m of MISSIONS_DEFS) {
+          if (!save.claimedMissions[m.id] && getMissionValue(m) >= m.target) {
+            count += 1;
+          }
+        }
+        return count;
+      }
+
+      function renderMissions() {
+        if (!dom.missionsList) return;
+        let doneCount = 0;
+        for (const m of MISSIONS_DEFS) {
+          if (save.claimedMissions[m.id]) doneCount += 1;
+        }
+        const claimable = countClaimableMissions();
+        dom.missionsDoneCount.textContent = doneCount + ' / ' + MISSIONS_DEFS.length;
+        dom.missionsClaimableCount.textContent = String(claimable);
+
+        dom.missionsList.innerHTML = MISSIONS_DEFS.map((m) => {
+          const cur = Math.min(m.target, getMissionValue(m));
+          const pct = Math.max(0, Math.min(100, Math.round((cur / m.target) * 100)));
+          const claimed = !!save.claimedMissions[m.id];
+          const ready = !claimed && getMissionValue(m) >= m.target;
+          return `
+            <div class="mission-card ${claimed ? 'done' : ''}">
+              <div>
+                <div class="mission-title">${m.title}</div>
+                <div class="mission-desc">${m.desc} (${cur}/${m.target})</div>
+                <div class="m-bar-track"><div class="m-bar-fill" style="width:${pct}%;"></div></div>
+              </div>
+              <div class="mission-foot">
+                <span style="color:#ffd166;">+${m.reward} КР</span>
+                <button class="btn ${ready ? 'btn-gold' : ''} mission-claim" type="button" data-mission="${m.id}" ${ready ? '' : 'disabled'}>
+                  ${claimed ? 'ПОЛУЧЕНО' : (ready ? 'ЗАБРАТЬ' : 'В ПРОЦЕССЕ')}
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        dom.missionsList.querySelectorAll('.mission-claim').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-mission');
+            const m = MISSIONS_DEFS.find(x => x.id === id);
+            if (!m || save.claimedMissions[id] || getMissionValue(m) < m.target) return;
+            audio.unlock();
+            save.claimedMissions[id] = true;
+            save.credits += m.reward;
+            saveStorage();
+            audio.buy();
+            renderMissions();
+            updateHud();
+          });
+        });
+      }
+
+      function addRecord(score, wave, diffKey) {
+        const val = Math.max(0, Math.floor(score));
+        syncMissionStats(val, wave);
+        if (val <= 0) {
+          saveStorage();
+          return;
+        }
+        const label = DIFFICULTIES[diffKey] ? DIFFICULTIES[diffKey].label : 'НОРМА';
+        save.records.push({ score: val, wave: Math.max(1, Math.floor(wave)), diff: label });
+        save.records.sort((a, b) => b.score - a.score);
+        save.records = save.records.slice(0, 5);
+        saveStorage();
+      }
+
+      function renderRecordsList(el) {
+        if (!el) return;
+        if (!save.records.length) {
+          el.innerHTML = '<div class="record-row"><span style="color:#d6be9a;">Рекордов пока нет. Выходите в бой!</span></div>';
+          return;
+        }
+        el.innerHTML = save.records
+          .map((r, idx) =>
+            `<div class="record-row"><span>#${idx + 1} ${r.diff} (В${r.wave})</span><span style="color:#ffd166;">${r.score.toLocaleString('ru-RU')}</span></div>`
+          )
+          .join('');
+      }
+
+      // --- 6. МАГАЗИН НА 30 ПОКУПОК ---
+      function getOwnedPaintsArray() {
+        const arr = PAINTS_CATALOG.filter(p => !!save.ownedPaints[p.id]);
+        return arr.length ? arr : [PAINTS_CATALOG[0]];
+      }
+
+      function getCurrentPaint() {
+        const basePaint = PAINTS_CATALOG.find(p => p.id === save.selectedPaint) || PAINTS_CATALOG[0];
+        if (state.paintCycleOffset === 0) return basePaint;
+        const owned = getOwnedPaintsArray();
+        const idx = owned.findIndex(p => p.id === basePaint.id);
+        const startIdx = idx >= 0 ? idx : 0;
+        return owned[(startIdx + state.paintCycleOffset) % owned.length];
+      }
+
+      function getSystemPrice(item) {
+        const lvl = save.levels[item.id] || 0;
+        if (item.consumable) return item.baseCost;
+        return item.baseCost + lvl * item.stepCost;
+      }
+
+      function getShockMaxCharges() {
+        return Math.max(1, save.levels.sys_shock_cap || 1);
+      }
+
+      function applyShipUpgrades(fullRestore) {
+        const diff = DIFFICULTIES[save.difficulty] || DIFFICULTIES.normal;
+        const maxHp = Math.max(50, Math.round((100 + ((save.levels.sys_armor || 1) - 1) * 20) * diff.hpMult));
+        state.player.maxHp = maxHp;
+        state.player.hp = fullRestore ? maxHp : Math.min(state.player.hp, maxHp);
+
+        const maxShield = (save.levels.sys_shield || 0) * 30;
+        state.player.maxShield = maxShield;
+        state.player.shield = fullRestore
+          ? maxShield
+          : Math.min(maxShield, Math.max(state.player.shield, maxShield));
+
+        const maxShock = getShockMaxCharges();
+        if (fullRestore) {
+          state.shockCharges = maxShock;
+        } else {
+          state.shockCharges = Math.min(maxShock, state.shockCharges);
+        }
+      }
+
+      function syncShopFilterButtons() {
+        if (!dom.shopFilters) return;
+        dom.shopFilters.querySelectorAll('button[data-filter]').forEach((btn) => {
+          btn.classList.toggle('btn-active', btn.getAttribute('data-filter') === save.shopFilter);
+        });
+      }
+
+      function renderShop() {
+        if (!dom.shopCredits || !dom.shopList) return;
+        dom.shopCredits.textContent = save.credits + ' КР';
+        syncShopFilterButtons();
+
+        const cards = [];
+
+        if (save.shopFilter === 'all' || save.shopFilter === 'systems') {
+          for (const item of SYSTEMS_CATALOG) {
+            const lvl = save.levels[item.id] || 0;
+            const isMax = !item.consumable && lvl >= item.maxLevel;
+            const price = getSystemPrice(item);
+            const canBuy = !isMax && save.credits >= price;
+            const statusText = item.consumable
+              ? (item.consumable === 'shock' ? `ЗАРЯДЫ: ${state.shockCharges}/${getShockMaxCharges()}` : `БРН: ${Math.ceil(state.player.hp)}/${state.player.maxHp}`)
+              : `УРОВЕНЬ: ${lvl} / ${item.maxLevel}`;
+
+            cards.push(`
+              <div class="catalog-card">
+                <div>
+                  <div class="catalog-head">
+                    <span class="catalog-title">${item.name}</span>
+                  </div>
+                  <div class="catalog-desc">${item.desc}</div>
+                  <div class="catalog-meta">${statusText}</div>
+                </div>
+                <div class="catalog-foot">
+                  <span style="font-size:7px; color:#ffb84d;">${isMax ? 'МАКС' : price + ' КР'}</span>
+                  <button class="btn btn-gold catalog-btn" type="button" data-kind="sys" data-id="${item.id}" ${canBuy ? '' : 'disabled'}>
+                    ${isMax ? 'МАКС' : 'КУПИТЬ'}
+                  </button>
+                </div>
+              </div>
+            `);
+          }
+        }
+
+        if (save.shopFilter === 'all' || save.shopFilter === 'paints') {
+          for (const paint of PAINTS_CATALOG) {
+            const owned = !!save.ownedPaints[paint.id];
+            const selected = save.selectedPaint === paint.id;
+            const canBuy = !owned && save.credits >= paint.cost;
+
+            let actionHtml = '';
+            if (owned) {
+              actionHtml = `<button class="btn ${selected ? 'btn-active' : ''} catalog-btn" type="button" data-kind="select_paint" data-id="${paint.id}">
+                ${selected ? 'АКТИВНА' : 'ВЫБРАТЬ'}
+              </button>`;
+            } else {
+              actionHtml = `<button class="btn btn-gold catalog-btn" type="button" data-kind="buy_paint" data-id="${paint.id}" ${canBuy ? '' : 'disabled'}>
+                КУПИТЬ
+              </button>`;
+            }
+
+            cards.push(`
+              <div class="catalog-card">
+                <div>
+                  <div class="catalog-head">
+                    <span class="catalog-title">${paint.name}</span>
+                    <span class="paint-chip" style="background:${paint.hull};"></span>
+                  </div>
+                  <div class="catalog-desc">${paint.desc}</div>
+                  <div class="catalog-meta">${owned ? (selected ? 'ВЫБРАНА КАК ОСНОВНАЯ' : 'В АНГАРЕ — МОЖНО ВЫБРАТЬ') : 'ЦЕНА: ' + paint.cost + ' КР'}</div>
+                </div>
+                <div class="catalog-foot">
+                  <span style="font-size:7px; color:#ffd166;">${owned ? 'КУПЛЕНО' : paint.cost + ' КР'}</span>
+                  ${actionHtml}
+                </div>
+              </div>
+            `);
+          }
+        }
+
+        if (save.shopFilter === 'all' || save.shopFilter === 'fun') {
+          for (const mod of FUN_CATALOG) {
+            const owned = !!save.ownedFun[mod.id];
+            const canBuy = !owned && save.credits >= mod.cost;
+            cards.push(`
+              <div class="catalog-card">
+                <div>
+                  <div class="catalog-head">
+                    <span class="catalog-title">${mod.name}</span>
+                  </div>
+                  <div class="catalog-desc">${mod.desc}</div>
+                  <div class="catalog-meta">${owned ? 'ФАНО-МОД АКТИВЕН' : 'ВЕСЕЛЫЙ МОД'}</div>
+                </div>
+                <div class="catalog-foot">
+                  <span style="font-size:7px; color:#ff7b54;">${owned ? 'ВКЛЮЧЁН' : mod.cost + ' КР'}</span>
+                  <button class="btn ${owned ? 'btn-active' : 'btn-gold'} catalog-btn" type="button" data-kind="fun" data-id="${mod.id}" ${owned || canBuy ? '' : 'disabled'}>
+                    ${owned ? 'АКТИВЕН' : 'КУПИТЬ'}
+                  </button>
+                </div>
+              </div>
+            `);
+          }
+        }
+
+        dom.shopList.innerHTML = cards.join('');
+
+        dom.shopList.querySelectorAll('.catalog-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            handleShopAction(btn.getAttribute('data-kind'), btn.getAttribute('data-id'));
+          });
+        });
+      }
+
+      function handleShopAction(kind, id) {
+        audio.unlock();
+        if (kind === 'sys') {
+          const item = SYSTEMS_CATALOG.find(x => x.id === id);
+          if (!item) return;
+          const lvl = save.levels[id] || 0;
+          if (!item.consumable && lvl >= item.maxLevel) return;
+          const price = getSystemPrice(item);
+          if (save.credits < price) return;
+
+          save.credits -= price;
+          if (item.consumable === 'repair') {
+            state.player.hp = Math.min(state.player.maxHp, state.player.hp + 45);
+          } else if (item.consumable === 'shock') {
+            state.shockCharges = Math.min(getShockMaxCharges(), state.shockCharges + 1);
+          } else {
+            save.levels[id] = lvl + 1;
+            applyShipUpgrades(false);
+            if (id === 'sys_shield') state.player.shield = state.player.maxShield;
+            if (id === 'sys_shock_cap') state.shockCharges = Math.min(getShockMaxCharges(), state.shockCharges + 1);
+          }
+          saveStorage();
+          audio.buy();
+          updateHud();
+          renderShop();
+        } else if (kind === 'buy_paint') {
+          const paint = PAINTS_CATALOG.find(x => x.id === id);
+          if (!paint || save.ownedPaints[id] || save.credits < paint.cost) return;
+          save.credits -= paint.cost;
+          save.ownedPaints[id] = true;
+          save.selectedPaint = paint.id;
+          state.paintCycleOffset = 0;
+          saveStorage();
+          audio.buy();
+          updateHud();
+          renderShop();
+        } else if (kind === 'select_paint') {
+          if (!save.ownedPaints[id]) return;
+          save.selectedPaint = id;
+          state.paintCycleOffset = 0;
+          saveStorage();
+          audio.pickup();
+          updateHud();
+          renderShop();
+        } else if (kind === 'fun') {
+          const mod = FUN_CATALOG.find(x => x.id === id);
+          if (!mod || save.ownedFun[id] || save.credits < mod.cost) return;
+          save.credits -= mod.cost;
+          save.ownedFun[id] = true;
+          saveStorage();
+          audio.buy();
+          updateHud();
+          renderShop();
+        }
+      }
+
+      // --- 7. УПРАВЛЕНИЕ ЭКРАНАМИ И HUD ---
+      function syncDifficultyUI() {
+        dom.diffEasy.classList.toggle('active', save.difficulty === 'easy');
+        dom.diffNormal.classList.toggle('active', save.difficulty === 'normal');
+        dom.diffHard.classList.toggle('active', save.difficulty === 'hard');
+      }
+
+      function updateHud() {
+        const p = state.player;
+        const hpRatio = p.maxHp > 0 ? Math.max(0, Math.min(1, p.hp / p.maxHp)) : 0;
+        dom.hpFill.style.width = (hpRatio * 100) + '%';
+        dom.hpFill.style.backgroundColor = hpRatio > 0.5 ? '#57cc65' : (hpRatio > 0.25 ? '#ffd166' : '#ff5c54');
+
+        const shRatio = p.maxShield > 0 ? Math.max(0, Math.min(1, p.shield / p.maxShield)) : 0;
+        dom.shieldFill.style.width = (shRatio * 100) + '%';
+
+        const activePaint = getCurrentPaint();
+        dom.hudPaint.style.color = activePaint.hull;
+        dom.hudPaint.textContent = 'x' + state.fullStreak.toFixed(1) + ' • ' + activePaint.name;
+
+        dom.hudWave.textContent = String(state.wave);
+        dom.hudCredits.textContent = String(save.credits);
+        dom.hudScore.textContent = Math.floor(state.score).toLocaleString('ru-RU');
+        dom.btnHudSound.textContent = save.soundEnabled ? 'ЗВК: ВКЛ' : 'ЗВК: ВЫК';
+
+        const claimable = countClaimableMissions();
+        dom.btnHudMissions.textContent = claimable > 0 ? `Миссии (${claimable}!)` : 'Миссии (30)';
+        dom.btnMenuMissions.textContent = claimable > 0 ? `Миссии (${claimable}!)` : 'Миссии (30)';
+
+        dom.btnHudShock.textContent = `УДАР [SPACE] (${state.shockCharges})`;
+        dom.btnHudShock.disabled = state.screen !== 'PLAYING' || state.shockCharges <= 0;
+      }
+
+      function showWaveBanner(text) {
+        if (!dom.waveBanner) return;
+        dom.waveBanner.textContent = text;
+        dom.waveBanner.classList.add('show');
+        state.bannerTimer = 1.5;
+      }
+
+      function setScreen(next) {
+        state.screen = next;
+        dom.screenMenu.classList.toggle('hidden', next !== 'MENU');
+        dom.screenShop.classList.toggle('hidden', next !== 'SHOP');
+        dom.screenMissions.classList.toggle('hidden', next !== 'MISSIONS');
+        dom.screenPause.classList.toggle('hidden', next !== 'PAUSED');
+        dom.screenGameover.classList.toggle('hidden', next !== 'GAMEOVER');
+
+        if (next === 'MENU') {
+          syncDifficultyUI();
+          renderRecordsList(dom.menuRecords);
+        } else if (next === 'SHOP') {
+          renderShop();
+        } else if (next === 'MISSIONS') {
+          renderMissions();
+        } else if (next === 'GAMEOVER') {
+          renderRecordsList(dom.endRecords);
+        }
+        updateHud();
+      }
+
+      function openOverlayScreen(targetScreen) {
+        audio.unlock();
+        if (state.screen !== targetScreen && !['SHOP', 'MISSIONS'].includes(state.screen)) {
+          state.returnScreen = state.screen;
+        }
+        setScreen(targetScreen);
+      }
+
+      function closeOverlayScreen() {
+        audio.unlock();
+        setScreen(state.returnScreen || 'MENU');
+      }
+
+      function startRun() {
+        audio.unlock();
+        const w = Math.max(320, dom.canvas ? dom.canvas.width : window.innerWidth);
+        const h = Math.max(320, dom.canvas ? dom.canvas.height : window.innerHeight);
+
+        state.score = 0;
+        state.wave = 1;
+        state.kills = 0;
+        state.spawnedInWave = 0;
+        state.waveQuota = 8;
+        state.wavePauseTimer = 0;
+        state.bossSpawned = false;
+        state.spawnTimer = 0.45;
+
+        state.fullCount = 0;
+        state.fullStreak = 1.0;
+        state.fullStreakTimer = 0;
+        state.fullFlashTimer = 0;
+        state.paintCycleOffset = 0;
+        state.shockWaves = [];
+
+        state.pointerDown = false;
+        state.player.x = w * 0.5;
+        state.player.y = Math.min(h - 60, h * 0.82);
+        state.player.fireCooldown = 0;
+        state.player.invulnTimer = 1.0;
+        state.player.tripleTimer = (save.levels.sys_triple || 0) > 0 ? 4 + (save.levels.sys_triple || 0) * 2 : 0;
+
+        state.playerShots = [];
+        state.enemyShots = [];
+        state.enemies = [];
+        state.pickups = [];
+        state.sparks = [];
+        state.popups = [];
+
+        applyShipUpgrades(true);
+        syncMissionStats(0, 1);
+        saveStorage();
+        setScreen('PLAYING');
+        showWaveBanner('ВОЛНА 1');
+        audio.wave();
+      }
+
+      function togglePause() {
+        audio.unlock();
+        if (state.screen === 'PLAYING') setScreen('PAUSED');
+        else if (state.screen === 'PAUSED') setScreen('PLAYING');
+      }
+
+      function endRun() {
+        audio.explode(true);
+        const label = DIFFICULTIES[save.difficulty] ? DIFFICULTIES[save.difficulty].label : 'НОРМА';
+        dom.gameoverSub.textContent = 'Режим: ' + label + '. Прогресс сохранён.';
+        dom.endScore.textContent = Math.floor(state.score).toLocaleString('ru-RU');
+        dom.endWave.textContent = String(state.wave);
+        dom.endKills.textContent = String(state.kills);
+        addRecord(state.score, state.wave, save.difficulty);
+        setScreen('GAMEOVER');
+      }
+
+      // --- 8. УДАРНАЯ ВОЛНА, КОСМОС, ВРАГИ И ЭФФЕКТ «ФУЛЛ» ---
+      function triggerShockwave() {
+        if (state.screen !== 'PLAYING' || state.shockCharges <= 0) return;
+        const p = state.player;
+        const powLvl = save.levels.sys_shock_pow || 1;
+        const maxRadius = 155 + (powLvl - 1) * 35;
+        const dmg = 55 + (powLvl - 1) * 25;
+
+        state.shockCharges -= 1;
+        save.stats.shocks = (save.stats.shocks || 0) + 1;
+        saveStorage();
+
+        state.shockWaves.push({
+          x: p.x,
+          y: p.y,
+          r: 16,
+          maxR: maxRadius,
+          dmg
+        });
+
+        // Сразу чистим вражеские пули в радиусе ударной волны
+        for (let i = state.enemyShots.length - 1; i >= 0; i--) {
+          const eb = state.enemyShots[i];
+          if (Math.hypot(eb.x - p.x, eb.y - p.y) <= maxRadius) {
+            state.enemyShots.splice(i, 1);
+          }
+        }
+
+        emitSparks(p.x, p.y, 16, ['#ffd166', '#ff7b54', '#fff3db'], 190);
+        addPopup(p.x, p.y - 26, 'УДАРНАЯ ВОЛНА!', '#ff7b54');
+        audio.shock();
+        updateHud();
+      }
+
+      function buildCosmos(w, h) {
+        state.stars = [];
+        for (let i = 0; i < 75; i++) {
+          const tier = i % 3;
+          state.stars.push({
+            x: Math.random() * w,
+            y: Math.random() * h,
+            size: tier === 2 ? 3 : tier === 1 ? 2 : 1,
+            speed: tier === 2 ? 85 : tier === 1 ? 46 : 22,
+            color: tier === 2 ? '#fff3db' : tier === 1 ? '#d4b483' : '#63567a'
+          });
+        }
+        state.planets = [
+          { x: w * 0.18, y: h * 0.24, r: 24, speed: 10, body: '#c97a42', stripe: '#8f4c22', ring: true },
+          { x: w * 0.82, y: h * 0.56, r: 16, speed: 15, body: '#5282a8', stripe: '#355875', ring: false }
+        ];
+      }
+
+      function handleResize() {
+        if (!dom.canvas) return;
+        const rect = dom.canvas.getBoundingClientRect();
+        const w = Math.max(320, Math.floor(rect.width || window.innerWidth));
+        const h = Math.max(320, Math.floor(rect.height || window.innerHeight));
+        if (dom.canvas.width !== w || dom.canvas.height !== h) {
+          dom.canvas.width = w;
+          dom.canvas.height = h;
+          buildCosmos(w, h);
+          state.player.x = Math.max(24, Math.min(w - 24, state.player.x || w * 0.5));
+          state.player.y = Math.max(72, Math.min(h - 24, state.player.y || h * 0.82));
+        }
+      }
+
+      function emitSparks(x, y, count, colors, maxSpd) {
+        const pal = colors && colors.length ? colors : ['#ffd166', '#ff7b54', '#fff3db'];
+        for (let i = 0; i < count; i++) {
+          if (state.sparks.length >= MAX_SPARKS) state.sparks.shift();
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 25 + Math.random() * (maxSpd || 145);
+          state.sparks.push({
+            x, y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            size: 2 + Math.floor(Math.random() * 3),
+            life: 0.22 + Math.random() * 0.3,
+            color: pal[i % pal.length]
+          });
+        }
+      }
+
+      function addPopup(x, y, text, color) {
+        if (state.popups.length >= MAX_POPUPS) state.popups.shift();
+        state.popups.push({
+          x: Math.max(55, Math.min((dom.canvas ? dom.canvas.width : window.innerWidth) - 55, x)),
+          y: Math.max(65, Math.min((dom.canvas ? dom.canvas.height : window.innerHeight) - 30, y)),
+          vy: -38,
+          life: 0.85,
+          text,
+          color: color || '#ffd166'
+        });
+      }
+
+      function applyFullColorSwap(pickupKind) {
+        const p = state.player;
+        const owned = getOwnedPaintsArray();
+        state.paintCycleOffset = (state.paintCycleOffset + 1) % owned.length;
+        state.fullCount += 1;
+        state.fullFlashTimer = 0.38;
+
+        // Быстрая серия «ФУЛЛ»-подборов поднимает временный множитель до x3.0
+        const streakGain = save.ownedFun.fun_combo_pro ? 0.45 : 0.3;
+        const streakWindow = save.ownedFun.fun_combo_pro ? 5.2 : 3.8;
+        state.fullStreak = Math.min(3.0, Number((state.fullStreak + streakGain).toFixed(1)));
+        state.fullStreakTimer = streakWindow;
+
+        const healAmt = save.ownedFun.fun_double_hp ? 24 : 15;
+        p.hp = Math.min(p.maxHp, p.hp + healAmt);
+        if (p.maxShield > 0) {
+          p.shield = Math.min(p.maxShield, p.shield + 14);
+        }
+        p.fireCooldown = 0;
+
+        if (pickupKind === 'triple') {
+          p.tripleTimer = Math.max(p.tripleTimer, 9 + (save.levels.sys_triple || 0) * 2);
+        }
+
+        save.stats.fulls = (save.stats.fulls || 0) + 1;
+        syncMissionStats(state.score, state.wave);
+        saveStorage();
+
+        const nextPaint = getCurrentPaint();
+        const sparkCount = save.ownedFun.fun_disco ? 24 : 13;
+        emitSparks(p.x, p.y, sparkCount, [nextPaint.hull, nextPaint.cockpit, '#ffd166', '#fff3db'], 165);
+        addPopup(p.x, p.y - 30, `ФУЛЛ x${state.fullStreak.toFixed(1)}! ${nextPaint.name}`, nextPaint.hull);
+      }
+
+      function dropCapsule(x, y, forcedType) {
+        if (state.pickups.length >= MAX_PICKUPS) state.pickups.shift();
+        const diff = DIFFICULTIES[save.difficulty] || DIFFICULTIES.normal;
+        const roll = Math.random();
+        let kind = forcedType;
+        if (!kind) {
+          if (roll < 0.56) kind = 'credit';
+          else if (roll < 0.72) kind = 'repair';
+          else if (roll < 0.87) kind = 'triple';
+          else kind = 'shield';
+        }
+        const funCrMult = save.ownedFun.fun_lucky_cr ? 1.45 : 1.0;
+        state.pickups.push({
+          x, y,
+          vy: 72,
+          kind,
+          amount: Math.max(15, Math.round((18 + state.wave * 5) * diff.creditMult * funCrMult))
+        });
+      }
+
+      function spawnWaveEnemy() {
+        if (state.enemies.length >= MAX_ENEMIES) return;
+        const w = dom.canvas ? dom.canvas.width : window.innerWidth;
+        const diff = DIFFICULTIES[save.difficulty] || DIFFICULTIES.normal;
+        const isBossWave = state.wave % 3 === 0;
+
+        if (isBossWave && !state.bossSpawned && state.spawnedInWave === 0) {
+          state.bossSpawned = true;
+          state.spawnedInWave = 1;
+          const hp = Math.round((240 + state.wave * 55) * diff.enemyHpMult);
+          state.enemies.push({
+            kind: 'boss',
+            x: w * 0.5,
+            y: -50,
+            targetY: 115,
+            w: 84,
+            h: 52,
+            vx: 65 * diff.enemySpeedMult,
+            vy: 55,
+            hp,
+            maxHp: hp,
+            shotTimer: 1.1,
+            dodgeCooldown: 0,
+            pts: 500
+          });
+          return;
+        }
+
+        if (isBossWave || state.spawnedInWave >= state.waveQuota) return;
+
+        state.spawnedInWave += 1;
+        const r = Math.random();
+        let kind = 'green';
+        if (state.wave >= 1 && r > 0.34 && r <= 0.62) kind = 'yellow';
+        else if (state.wave >= 2 && r > 0.62 && r <= 0.84) kind = 'red';
+        else if (state.wave >= 1 && r > 0.84) kind = 'dodger';
+
+        const margin = 36;
+        const x = margin + Math.random() * Math.max(40, w - margin * 2);
+
+        if (kind === 'green') {
+          const hp = Math.round(22 * diff.enemyHpMult);
+          state.enemies.push({
+            kind: 'green', x, y: -26, w: 28, h: 26,
+            vx: (Math.random() - 0.5) * 90 * diff.enemySpeedMult,
+            vy: (105 + state.wave * 8) * diff.enemySpeedMult,
+            hp, maxHp: hp,
+            shotTimer: 1.4 + Math.random() * 1.2,
+            dodgeCooldown: 0,
+            pts: 100
+          });
+        } else if (kind === 'yellow') {
+          const hp = Math.round(38 * diff.enemyHpMult);
+          state.enemies.push({
+            kind: 'yellow', x, y: -30, w: 32, h: 30,
+            phase: Math.random() * Math.PI * 2,
+            vx: (x < w * 0.5 ? 70 : -70) * diff.enemySpeedMult,
+            vy: (82 + state.wave * 6) * diff.enemySpeedMult,
+            hp, maxHp: hp,
+            shotTimer: 1.0 + Math.random() * 0.8,
+            dodgeCooldown: 0,
+            pts: 160
+          });
+        } else if (kind === 'red') {
+          const hp = Math.round(72 * diff.enemyHpMult);
+          state.enemies.push({
+            kind: 'red', x, y: -36, w: 42, h: 34,
+            vx: (Math.random() - 0.5) * 45 * diff.enemySpeedMult,
+            vy: (55 + state.wave * 4) * diff.enemySpeedMult,
+            hp, maxHp: hp,
+            shotTimer: 1.5 + Math.random() * 0.9,
+            dodgeCooldown: 0,
+            pts: 260
+          });
+        } else {
+          // Синий перехватчик-уклонист
+          const hp = Math.round(34 * diff.enemyHpMult);
+          state.enemies.push({
+            kind: 'dodger', x, y: -28, w: 30, h: 28,
+            vx: (Math.random() < 0.5 ? -1 : 1) * 95 * diff.enemySpeedMult,
+            vy: (92 + state.wave * 6) * diff.enemySpeedMult,
+            hp, maxHp: hp,
+            shotTimer: 1.25 + Math.random() * 0.8,
+            dodgeCooldown: 0,
+            pts: save.ownedFun.fun_arc_party ? 260 : 190
+          });
+        }
+      }
+
+      function shootPlayer() {
+        if (state.playerShots.length >= MAX_SHOTS) state.playerShots.shift();
+        const p = state.player;
+        const cannonLvl = save.levels.sys_cannons || 1;
+        const tripleLvl = save.levels.sys_triple || 0;
+        const dmg = 14 + (cannonLvl - 1) * 5;
+        const speed = 530;
+        const useTriple = p.tripleTimer > 0 || tripleLvl >= 4;
+        const sizeMult = save.ownedFun.fun_big_shots ? 1.65 : 1.0;
+
+        state.playerShots.push({
+          x: p.x,
+          y: p.y - p.h * 0.55,
+          vx: 0,
+          vy: -speed,
+          dmg,
+          w: Math.round(4 * sizeMult),
+          h: Math.round(14 * sizeMult)
+        });
+
+        if (useTriple || cannonLvl >= 3) {
+          const spreadX = 95 + tripleLvl * 14;
+          const sideDmg = Math.max(10, Math.round(dmg * 0.8));
+          if (state.playerShots.length < MAX_SHOTS) {
+            state.playerShots.push({
+              x: p.x - 10, y: p.y - p.h * 0.35, vx: -spreadX, vy: -speed * 0.96,
+              dmg: sideDmg, w: Math.round(4 * sizeMult), h: Math.round(12 * sizeMult)
+            });
+          }
+          if (state.playerShots.length < MAX_SHOTS) {
+            state.playerShots.push({
+              x: p.x + 10, y: p.y - p.h * 0.35, vx: spreadX, vy: -speed * 0.96,
+              dmg: sideDmg, w: Math.round(4 * sizeMult), h: Math.round(12 * sizeMult)
+            });
+          }
+        }
+        audio.shoot(useTriple);
+      }
+
+      function hitPlayer(amount) {
+        const p = state.player;
+        if (p.invulnTimer > 0 || state.screen !== 'PLAYING') return;
+
+        let left = amount;
+        if (p.shield > 0) {
+          const absorbed = Math.min(p.shield, left);
+          p.shield -= absorbed;
+          left -= absorbed;
+        }
+        if (left > 0) {
+          p.hp -= left;
+        }
+        p.invulnTimer = 0.65;
+        audio.hurt();
+        emitSparks(p.x, p.y, 12, ['#ffd166', '#ff5447', '#fff3db'], 165);
+        updateHud();
+
+        if (p.hp <= 0) {
+          p.hp = 0;
+          endRun();
+        }
+      }
+
+      function destroyEnemyAt(index) {
+        const e = state.enemies[index];
+        if (!e) return;
+        const diff = DIFFICULTIES[save.difficulty] || DIFFICULTIES.normal;
+
+        state.kills += 1;
+        save.stats.kills = (save.stats.kills || 0) + 1;
+        if (e.kind === 'dodger') save.stats.dodgers = (save.stats.dodgers || 0) + 1;
+        if (e.kind === 'red') save.stats.heavies = (save.stats.heavies || 0) + 1;
+
+        const totalMult = diff.scoreMult * state.fullStreak;
+        state.score += Math.round(e.pts * totalMult);
+
+        if (e.kind === 'boss') {
+          state.bossSpawned = false;
+          save.stats.bosses = (save.stats.bosses || 0) + 1;
+          const bossBonus = Math.round((85 + state.wave * 15) * diff.creditMult);
+          save.credits += bossBonus;
+          save.stats.creditsEarned = (save.stats.creditsEarned || 0) + bossBonus;
+          addPopup(e.x, e.y, '+' + bossBonus + ' КР', '#ffd166');
+          dropCapsule(e.x - 20, e.y, 'credit');
+          dropCapsule(e.x + 20, e.y, 'repair');
+          emitSparks(e.x, e.y, 24, ['#ffd166', '#ff5447', '#ff7b54', '#fff3db'], 210);
+          audio.explode(true);
+        } else {
+          const burstColors =
+            e.kind === 'dodger'
+              ? ['#59a5ff', '#ffd166', '#fff3db']
+              : e.kind === 'red'
+              ? ['#ff5447', '#ffd166', '#ff7b54']
+              : e.kind === 'yellow'
+              ? ['#ffd166', '#ffb84d', '#fff3db']
+              : ['#57cc65', '#ffd166', '#fff3db'];
+          emitSparks(e.x, e.y, 12, burstColors, 150);
+          audio.explode(false);
+          if (Math.random() < diff.dropChance) {
+            dropCapsule(e.x, e.y);
+          }
+        }
+
+        state.enemies.splice(index, 1);
+        syncMissionStats(state.score, state.wave);
+        saveStorage();
+        updateHud();
+      }
+
+      function overlap(ax, ay, aw, ah, bx, by, bw, bh) {
+        return Math.abs(ax - bx) * 2 < aw + bw && Math.abs(ay - by) * 2 < ah + bh;
+      }
+
+      function stepSimulation(dt) {
+        const w = dom.canvas ? dom.canvas.width : window.innerWidth;
+        const h = dom.canvas ? dom.canvas.height : window.innerHeight;
+        const diff = DIFFICULTIES[save.difficulty] || DIFFICULTIES.normal;
+
+        if (state.bannerTimer > 0) {
+          state.bannerTimer = Math.max(0, state.bannerTimer - dt);
+          if (state.bannerTimer === 0 && dom.waveBanner) {
+            dom.waveBanner.classList.remove('show');
+          }
+        }
+        if (state.fullFlashTimer > 0) {
+          state.fullFlashTimer = Math.max(0, state.fullFlashTimer - dt);
+        }
+        if (state.fullStreakTimer > 0) {
+          state.fullStreakTimer = Math.max(0, state.fullStreakTimer - dt);
+          if (state.fullStreakTimer === 0 && state.fullStreak > 1.0) {
+            state.fullStreak = 1.0;
+            updateHud();
+          }
+        }
+
+        for (const s of state.stars) {
+          s.y += s.speed * dt;
+          if (s.y > h) {
+            s.y = -4;
+            s.x = Math.random() * w;
+          }
+        }
+        for (const pl of state.planets) {
+          pl.y += pl.speed * dt;
+          if (pl.y - pl.r * 2 > h) {
+            pl.y = -pl.r * 2;
+            pl.x = 40 + Math.random() * Math.max(60, w - 80);
+          }
+        }
+
+        if (state.screen !== 'PLAYING') return;
+
+        const p = state.player;
+        if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+        if (p.tripleTimer > 0) p.tripleTimer = Math.max(0, p.tripleTimer - dt);
+
+        const hyperBonus = save.ownedFun.fun_hyper_spd ? 42 : 0;
+        const moveSpeed = 285 + ((save.levels.sys_engines || 1) - 1) * 38 + hyperBonus;
+        let mx = 0;
+        let my = 0;
+        if (state.keys['ArrowLeft'] || state.keys['KeyA']) mx -= 1;
+        if (state.keys['ArrowRight'] || state.keys['KeyD']) mx += 1;
+        if (state.keys['ArrowUp'] || state.keys['KeyW']) my -= 1;
+        if (state.keys['ArrowDown'] || state.keys['KeyS']) my += 1;
+
+        if (mx !== 0 || my !== 0) {
+          const mag = Math.hypot(mx, my);
+          p.x += (mx / mag) * moveSpeed * dt;
+          p.y += (my / mag) * moveSpeed * dt;
+        } else if (state.pointerDown) {
+          const dx = state.pointerX - p.x;
+          const dy = (state.pointerY - 20) - p.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 2) {
+            const step = Math.min(dist, moveSpeed * 1.25 * dt);
+            p.x += (dx / dist) * step;
+            p.y += (dy / dist) * step;
+          }
+        }
+
+        p.x = Math.max(24, Math.min(w - 24, p.x));
+        p.y = Math.max(72, Math.min(h - 24, p.y));
+
+        p.fireCooldown -= dt;
+        const fireRate = Math.max(0.11, 0.25 - ((save.levels.sys_cannons || 1) - 1) * 0.025);
+        if (p.fireCooldown <= 0) {
+          shootPlayer();
+          p.fireCooldown = fireRate;
+        }
+
+        // Обновление ударных волн
+        for (let i = state.shockWaves.length - 1; i >= 0; i--) {
+          const sw = state.shockWaves[i];
+          sw.r += 480 * dt;
+          for (let j = state.enemies.length - 1; j >= 0; j--) {
+            const e = state.enemies[j];
+            if (Math.hypot(e.x - sw.x, e.y - sw.y) <= sw.r + e.w * 0.45) {
+              e.hp -= sw.dmg * dt * 8;
+              if (e.hp <= 0) {
+                destroyEnemyAt(j);
+              }
+            }
+          }
+          if (sw.r >= sw.maxR) {
+            state.shockWaves.splice(i, 1);
+          }
+        }
+
+        const isBossWave = state.wave % 3 === 0;
+        if (!isBossWave && state.spawnedInWave < state.waveQuota) {
+          state.spawnTimer -= dt;
+          if (state.spawnTimer <= 0) {
+            spawnWaveEnemy();
+            state.spawnTimer = Math.max(0.45, 1.2 - state.wave * 0.06);
+          }
+        } else if (state.enemies.length === 0) {
+          state.wavePauseTimer += dt;
+          if (state.wavePauseTimer >= 1.5) {
+            state.wavePauseTimer = 0;
+            state.wave += 1;
+            state.spawnedInWave = 0;
+            state.bossSpawned = false;
+            state.waveQuota = 7 + state.wave * 3;
+
+            const bonusCr = Math.round((25 + state.wave * 10) * diff.creditMult);
+            save.credits += bonusCr;
+            save.stats.creditsEarned = (save.stats.creditsEarned || 0) + bonusCr;
+            if (p.maxShield > 0) {
+              p.shield = Math.min(p.maxShield, p.shield + 18);
+            }
+            syncMissionStats(state.score, state.wave);
+            saveStorage();
+            updateHud();
+            addPopup(p.x, p.y - 26, '+' + bonusCr + ' КР', '#ffd166');
+            showWaveBanner(state.wave % 3 === 0 ? 'БОСС ВОЛНЫ ' + state.wave : 'ВОЛНА ' + state.wave);
+            audio.wave();
+          }
+        }
+
+        for (let i = state.playerShots.length - 1; i >= 0; i--) {
+          const b = state.playerShots[i];
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          if (b.y < 36 || b.x < -10 || b.x > w + 10) {
+            state.playerShots.splice(i, 1);
+          }
+        }
+
+        for (let i = state.enemies.length - 1; i >= 0; i--) {
+          const e = state.enemies[i];
+          if (e.dodgeCooldown > 0) e.dodgeCooldown = Math.max(0, e.dodgeCooldown - dt);
+
+          // Синий перехватчик-уклонист резко смещается в сторону при приближении пули игрока
+          if (e.kind === 'dodger' && e.dodgeCooldown <= 0 && e.y > 42 && e.y < h * 0.75) {
+            for (const b of state.playerShots) {
+              const dx = b.x - e.x;
+              const dy = e.y - b.y;
+              if (dy > 0 && dy < 115 && Math.abs(dx) < 42) {
+                const dir = dx >= 0 ? -1 : 1;
+                e.x = Math.max(26, Math.min(w - 26, e.x + dir * 44));
+                e.vx = dir * 135 * diff.enemySpeedMult;
+                e.dodgeCooldown = 0.45;
+                emitSparks(e.x, e.y, 5, ['#59a5ff', '#fff3db'], 95);
+                audio.dodge();
+                break;
+              }
+            }
+          }
+
+          if (e.kind === 'boss') {
+            if (e.y < e.targetY) {
+              e.y += e.vy * dt;
+            } else {
+              e.x += e.vx * dt;
+              if (e.x < 58 || e.x > w - 58) {
+                e.vx *= -1;
+                e.x = Math.max(58, Math.min(w - 58, e.x));
+              }
+            }
+          } else if (e.kind === 'yellow') {
+            e.phase += 3.2 * dt;
+            e.y += e.vy * dt;
+            e.x = Math.max(24, Math.min(w - 24, e.x + Math.cos(e.phase) * 95 * dt));
+          } else {
+            e.x += e.vx * dt;
+            e.y += e.vy * dt;
+            if (e.x < 24 || e.x > w - 24) {
+              e.vx *= -1;
+              e.x = Math.max(24, Math.min(w - 24, e.x));
+            }
+          }
+
+          e.shotTimer -= dt;
+          if (e.shotTimer <= 0 && e.y > 58 && e.y < h * 0.72) {
+            if (e.kind === 'boss') {
+              e.shotTimer = Math.max(0.75, 1.3 - state.wave * 0.04);
+              const offsets = [-0.24, 0, 0.24];
+              const spd = 210 * diff.enemySpeedMult;
+              for (const off of offsets) {
+                if (state.enemyShots.length < MAX_SHOTS) {
+                  state.enemyShots.push({
+                    x: e.x + off * 58,
+                    y: e.y + e.h * 0.5,
+                    vx: Math.sin(off) * spd,
+                    vy: Math.cos(off) * spd,
+                    w: 6,
+                    h: 10
+                  });
+                }
+              }
+              audio.enemyShot();
+            } else if (e.kind === 'red') {
+              e.shotTimer = 1.45 / Math.max(0.75, diff.enemySpeedMult);
+              const spd = 205 * diff.enemySpeedMult;
+              if (state.enemyShots.length < MAX_SHOTS) {
+                state.enemyShots.push({ x: e.x - 8, y: e.y + e.h * 0.45, vx: -26, vy: spd, w: 5, h: 10 });
+              }
+              if (state.enemyShots.length < MAX_SHOTS) {
+                state.enemyShots.push({ x: e.x + 8, y: e.y + e.h * 0.45, vx: 26, vy: spd, w: 5, h: 10 });
+              }
+              audio.enemyShot();
+            } else {
+              e.shotTimer = (e.kind === 'yellow' || e.kind === 'dodger' ? 1.45 : 2.1) / Math.max(0.75, diff.enemySpeedMult);
+              if (state.enemyShots.length < MAX_SHOTS) {
+                state.enemyShots.push({
+                  x: e.x,
+                  y: e.y + e.h * 0.5,
+                  vx: 0,
+                  vy: 190 * diff.enemySpeedMult,
+                  w: 5,
+                  h: 10
+                });
+              }
+              audio.enemyShot();
+            }
+          }
+
+          let destroyed = false;
+          for (let j = state.playerShots.length - 1; j >= 0; j--) {
+            const b = state.playerShots[j];
+            if (overlap(b.x, b.y, b.w, b.h, e.x, e.y, e.w, e.h)) {
+              e.hp -= b.dmg;
+              state.playerShots.splice(j, 1);
+              emitSparks(b.x, b.y, 4, ['#ffd166', '#fff3db'], 90);
+              if (e.hp <= 0) {
+                destroyed = true;
+                break;
+              }
+            }
+          }
+
+          if (destroyed) {
+            destroyEnemyAt(i);
+            continue;
+          }
+
+          if (overlap(p.x, p.y, p.w * 0.75, p.h * 0.75, e.x, e.y, e.w * 0.85, e.h * 0.85)) {
+            hitPlayer(e.kind === 'boss' ? 35 : 22);
+            if (e.kind !== 'boss') {
+              emitSparks(e.x, e.y, 10, ['#ffd166', '#ff5447'], 135);
+              state.enemies.splice(i, 1);
+            }
+            continue;
+          }
+
+          if (e.y - e.h > h + 24) {
+            state.enemies.splice(i, 1);
+          }
+        }
+
+        for (let i = state.enemyShots.length - 1; i >= 0; i--) {
+          const eb = state.enemyShots[i];
+          eb.x += eb.vx * dt;
+          eb.y += eb.vy * dt;
+          if (eb.y > h + 20 || eb.x < -20 || eb.x > w + 20) {
+            state.enemyShots.splice(i, 1);
+            continue;
+          }
+          if (overlap(p.x, p.y, p.w * 0.7, p.h * 0.7, eb.x, eb.y, eb.w, eb.h)) {
+            state.enemyShots.splice(i, 1);
+            hitPlayer(14);
+          }
+        }
+
+        const magnetRadius = 38 + (save.levels.sys_magnet || 1) * 34;
+        for (let i = state.pickups.length - 1; i >= 0; i--) {
+          const item = state.pickups[i];
+          const dx = p.x - item.x;
+          const dy = p.y - item.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < magnetRadius && dist > 1) {
+            item.x += (dx / dist) * 265 * dt;
+            item.y += (dy / dist) * 265 * dt;
+          } else {
+            item.y += item.vy * dt;
+          }
+
+          if (dist < 28) {
+            if (item.kind === 'credit') {
+              save.credits += item.amount;
+              save.stats.creditsEarned = (save.stats.creditsEarned || 0) + item.amount;
+              state.score += Math.round(50 * diff.scoreMult * state.fullStreak);
+              addPopup(p.x, p.y - 16, '+' + item.amount + ' КР', '#ffd166');
+            } else if (item.kind === 'repair') {
+              p.hp = p.maxHp;
+              addPopup(p.x, p.y - 16, '+БРОНЯ', '#57cc65');
+            } else if (item.kind === 'triple') {
+              p.tripleTimer = Math.max(p.tripleTimer, 9 + (save.levels.sys_triple || 0) * 2);
+              addPopup(p.x, p.y - 16, 'ТРОЙНОЙ ЗАЛП', '#ffb84d');
+            } else {
+              if (p.maxShield > 0) p.shield = p.maxShield;
+              else p.hp = p.maxHp;
+              addPopup(p.x, p.y - 16, '+ЩИТ', '#68a8ff');
+            }
+            applyFullColorSwap(item.kind);
+            audio.pickup();
+            saveStorage();
+            updateHud();
+            state.pickups.splice(i, 1);
+            continue;
+          }
+
+          if (item.y > h + 24) {
+            state.pickups.splice(i, 1);
+          }
+        }
+
+        for (let i = state.sparks.length - 1; i >= 0; i--) {
+          const sp = state.sparks[i];
+          sp.x += sp.vx * dt;
+          sp.y += sp.vy * dt;
+          sp.life -= dt;
+          if (sp.life <= 0) state.sparks.splice(i, 1);
+        }
+
+        for (let i = state.popups.length - 1; i >= 0; i--) {
+          const pop = state.popups[i];
+          pop.y += pop.vy * dt;
+          pop.life -= dt;
+          if (pop.life <= 0) state.popups.splice(i, 1);
+        }
+      }
+
+      // --- 9. ОТРИСОВКА В ТЁПЛОМ КЛАССИЧЕСКОМ СТИЛЕ 80-Х ---
+      function renderFrame() {
+        if (!ctx || !dom.canvas) return;
+        const w = dom.canvas.width;
+        const h = dom.canvas.height;
+
+        ctx.fillStyle = '#171421';
+        ctx.fillRect(0, 0, w, h);
+
+        for (const pl of state.planets) {
+          ctx.fillStyle = pl.body;
+          ctx.beginPath();
+          ctx.arc(pl.x, pl.y, pl.r, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = pl.stripe;
+          ctx.fillRect(pl.x - pl.r * 0.85, pl.y - 3, pl.r * 1.7, 6);
+
+          if (pl.ring) {
+            ctx.strokeStyle = '#ffd166';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(pl.x, pl.y, pl.r * 1.75, pl.r * 0.42, -0.25, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+
+        for (const s of state.stars) {
+          ctx.fillStyle = s.color;
+          ctx.fillRect(Math.floor(s.x), Math.floor(s.y), s.size, s.size);
+        }
+
+        for (const item of state.pickups) {
+          if (item.kind === 'credit') {
+            ctx.fillStyle = '#ffd166';
+            ctx.fillRect(item.x - 8, item.y - 8, 16, 16);
+            ctx.strokeStyle = '#fff3db';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(item.x - 8, item.y - 8, 16, 16);
+          } else if (item.kind === 'repair') {
+            ctx.fillStyle = '#57cc65';
+            ctx.fillRect(item.x - 8, item.y - 8, 16, 16);
+            ctx.fillStyle = '#fff3db';
+            ctx.fillRect(item.x - 2, item.y - 5, 4, 10);
+            ctx.fillRect(item.x - 5, item.y - 2, 10, 4);
+          } else if (item.kind === 'triple') {
+            ctx.fillStyle = '#ffb84d';
+            ctx.fillRect(item.x - 8, item.y - 8, 16, 16);
+            ctx.fillStyle = '#fff3db';
+            ctx.fillRect(item.x - 4, item.y - 4, 8, 8);
+          } else {
+            ctx.fillStyle = '#68a8ff';
+            ctx.fillRect(item.x - 8, item.y - 8, 16, 16);
+            ctx.strokeStyle = '#fff3db';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(item.x - 5, item.y - 5, 10, 10);
+          }
+        }
+
+        for (const e of state.enemies) {
+          if (e.kind === 'boss') {
+            ctx.fillStyle = '#6e1e26';
+            ctx.fillRect(e.x - e.w * 0.5, e.y - e.h * 0.5, e.w, e.h);
+            ctx.fillStyle = '#ff5447';
+            ctx.fillRect(e.x - e.w * 0.36, e.y - e.h * 0.32, e.w * 0.72, e.h * 0.64);
+            ctx.fillStyle = '#ffd166';
+            ctx.fillRect(e.x - 10, e.y - 6, 20, 12);
+            ctx.strokeStyle = '#ffd166';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(e.x - e.w * 0.5, e.y - e.h * 0.5, e.w, e.h);
+
+            const ratio = Math.max(0, e.hp / e.maxHp);
+            ctx.fillStyle = '#1a0c10';
+            ctx.fillRect(e.x - 44, e.y - e.h * 0.5 - 12, 88, 6);
+            ctx.fillStyle = '#ff5447';
+            ctx.fillRect(e.x - 44, e.y - e.h * 0.5 - 12, 88 * ratio, 6);
+          } else {
+            const hullColor =
+              e.kind === 'dodger'
+                ? '#59a5ff'
+                : e.kind === 'red'
+                ? '#ff5447'
+                : e.kind === 'yellow'
+                ? '#ffd166'
+                : '#57cc65';
+            const trimColor =
+              e.kind === 'dodger'
+                ? '#224e8a'
+                : e.kind === 'red'
+                ? '#9e231c'
+                : e.kind === 'yellow'
+                ? '#b57919'
+                : '#247a3e';
+
+            ctx.fillStyle = hullColor;
+            ctx.beginPath();
+            ctx.moveTo(e.x, e.y + e.h * 0.5);
+            ctx.lineTo(e.x - e.w * 0.5, e.y - e.h * 0.45);
+            ctx.lineTo(e.x + e.w * 0.5, e.y - e.h * 0.45);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = trimColor;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.fillStyle = '#fff3db';
+            ctx.fillRect(e.x - 3, e.y - 4, 6, 5);
+
+            if (e.kind === 'red' || e.kind === 'dodger' || e.hp < e.maxHp) {
+              const hpRatio = Math.max(0, e.hp / e.maxHp);
+              ctx.fillStyle = '#151021';
+              ctx.fillRect(e.x - 16, e.y - e.h * 0.5 - 9, 32, 4);
+              ctx.fillStyle = hullColor;
+              ctx.fillRect(e.x - 16, e.y - e.h * 0.5 - 9, 32 * hpRatio, 4);
+            }
+          }
+        }
+
+        const triPalette = ['#ffd166', '#ff7b54', '#57cc65'];
+        for (let i = 0; i < state.playerShots.length; i++) {
+          const b = state.playerShots[i];
+          ctx.fillStyle = save.ownedFun.fun_plasma_fx ? triPalette[i % triPalette.length] : '#ffd166';
+          ctx.fillRect(Math.floor(b.x - b.w * 0.5), Math.floor(b.y - b.h * 0.5), b.w, b.h);
+        }
+
+        ctx.fillStyle = '#ff7b54';
+        for (const eb of state.enemyShots) {
+          ctx.fillRect(Math.floor(eb.x - eb.w * 0.5), Math.floor(eb.y - eb.h * 0.5), eb.w, eb.h);
+        }
+
+        // Кольца ударных волн
+        for (const sw of state.shockWaves) {
+          ctx.strokeStyle = '#ffd166';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        if (state.screen === 'PLAYING' || state.screen === 'PAUSED') {
+          const p = state.player;
+          const blink = p.invulnTimer > 0 && Math.floor(p.invulnTimer * 18) % 2 === 0;
+          if (!blink) {
+            const paint = getCurrentPaint();
+            const isFull = state.fullFlashTimer > 0;
+            const flameBase = save.ownedFun.fun_turbo_plm ? 16 : 9;
+            const flameLen = flameBase + Math.random() * 8;
+            const wingSpan = save.ownedFun.fun_wide_wing ? p.w * 0.68 : p.w * 0.55;
+
+            ctx.fillStyle = isFull ? '#ffd166' : paint.flame;
+            ctx.fillRect(p.x - 9, p.y + p.h * 0.44, 5, flameLen);
+            ctx.fillRect(p.x + 4, p.y + p.h * 0.44, 5, flameLen);
+            ctx.fillStyle = '#fff3db';
+            ctx.fillRect(p.x - 8, p.y + p.h * 0.44, 3, flameLen * 0.65);
+            ctx.fillRect(p.x + 5, p.y + p.h * 0.44, 3, flameLen * 0.65);
+
+            ctx.fillStyle = isFull ? '#fff3db' : paint.wing;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y - p.h * 0.25);
+            ctx.lineTo(p.x + wingSpan, p.y + p.h * 0.45);
+            ctx.lineTo(p.x - wingSpan, p.y + p.h * 0.45);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = isFull ? '#ffd166' : paint.hull;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y - p.h * 0.54);
+            ctx.lineTo(p.x + p.w * 0.26, p.y + p.h * 0.36);
+            ctx.lineTo(p.x, p.y + p.h * 0.22);
+            ctx.lineTo(p.x - p.w * 0.26, p.y + p.h * 0.36);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = isFull ? '#ffffff' : paint.tip;
+            ctx.lineWidth = isFull ? 3 : 2;
+            ctx.stroke();
+
+            ctx.fillStyle = paint.cockpit;
+            ctx.fillRect(p.x - 3, p.y - 5, 6, 9);
+
+            if (isFull || state.fullStreak > 1.0) {
+              ctx.strokeStyle = isFull ? '#ffffff' : paint.hull;
+              ctx.lineWidth = 2;
+              ctx.strokeRect(p.x - p.w * 0.72, p.y - p.h * 0.72, p.w * 1.44, p.h * 1.44);
+            }
+
+            if (p.shield > 0) {
+              ctx.strokeStyle = '#68a8ff';
+              ctx.lineWidth = 2;
+              ctx.strokeRect(p.x - p.w * 0.62, p.y - p.h * 0.62, p.w * 1.24, p.h * 1.24);
+            }
+          }
+        }
+
+        for (const sp of state.sparks) {
+          ctx.fillStyle = sp.color;
+          ctx.fillRect(Math.floor(sp.x), Math.floor(sp.y), sp.size, sp.size);
+        }
+
+        ctx.font = '7px "Press Start 2P", monospace';
+        ctx.textAlign = 'center';
+        for (const pop of state.popups) {
+          ctx.fillStyle = pop.color;
+          ctx.fillText(pop.text, Math.floor(pop.x), Math.floor(pop.y));
+        }
+        ctx.textAlign = 'left';
+      }
+
+      // --- 10. ЦИКЛ И ПРИВЯЗКА СОБЫТИЙ ---
+      function loop(timestamp) {
+        if (!state.lastTimestamp) state.lastTimestamp = timestamp;
+        const rawDt = (timestamp - state.lastTimestamp) / 1000;
+        state.lastTimestamp = timestamp;
+        const dt = Math.max(0.001, Math.min(0.05, rawDt));
+
+        try {
+          handleResize();
+          stepSimulation(dt);
+          renderFrame();
+        } catch (_) {}
+
+        window.requestAnimationFrame(loop);
+      }
+
+      function grantFreeCredits(amount) {
+        audio.unlock();
+        save.credits += amount;
+        save.stats.creditsEarned = (save.stats.creditsEarned || 0) + amount;
+        saveStorage();
+        audio.buy();
+        updateHud();
+        if (state.screen === 'SHOP') renderShop();
+        if (state.screen === 'MISSIONS') renderMissions();
+      }
+
+      function bindUI() {
+        dom.diffEasy.addEventListener('click', () => {
+          audio.unlock();
+          save.difficulty = 'easy';
+          syncDifficultyUI();
+          saveStorage();
+        });
+        dom.diffNormal.addEventListener('click', () => {
+          audio.unlock();
+          save.difficulty = 'normal';
+          syncDifficultyUI();
+          saveStorage();
+        });
+        dom.diffHard.addEventListener('click', () => {
+          audio.unlock();
+          save.difficulty = 'hard';
+          syncDifficultyUI();
+          saveStorage();
+        });
+
+        dom.btnStart.addEventListener('click', startRun);
+        dom.btnRestart.addEventListener('click', startRun);
+        dom.btnAgain.addEventListener('click', startRun);
+
+        dom.btnHudShock.addEventListener('click', triggerShockwave);
+
+        dom.btnHudShop.addEventListener('click', () => openOverlayScreen('SHOP'));
+        dom.btnMenuShop.addEventListener('click', () => openOverlayScreen('SHOP'));
+        dom.btnPauseShop.addEventListener('click', () => openOverlayScreen('SHOP'));
+        dom.btnEndShop.addEventListener('click', () => openOverlayScreen('SHOP'));
+        dom.btnMissionsShop.addEventListener('click', () => openOverlayScreen('SHOP'));
+        dom.btnShopBack.addEventListener('click', closeOverlayScreen);
+
+        dom.btnHudMissions.addEventListener('click', () => openOverlayScreen('MISSIONS'));
+        dom.btnMenuMissions.addEventListener('click', () => openOverlayScreen('MISSIONS'));
+        dom.btnPauseMissions.addEventListener('click', () => openOverlayScreen('MISSIONS'));
+        dom.btnEndMissions.addEventListener('click', () => openOverlayScreen('MISSIONS'));
+        dom.btnShopMissions.addEventListener('click', () => openOverlayScreen('MISSIONS'));
+        dom.btnMissionsBack.addEventListener('click', closeOverlayScreen);
+
+        dom.btnGrantCredits.addEventListener('click', () => grantFreeCredits(500));
+        dom.btnMenuCredits.addEventListener('click', () => grantFreeCredits(500));
+
+        if (dom.shopFilters) {
+          dom.shopFilters.querySelectorAll('button[data-filter]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              audio.unlock();
+              save.shopFilter = btn.getAttribute('data-filter') || 'all';
+              saveStorage();
+              renderShop();
+            });
+          });
+        }
+
+        dom.btnHudPause.addEventListener('click', togglePause);
+        dom.btnResume.addEventListener('click', () => {
+          audio.unlock();
+          if (state.screen === 'PAUSED') setScreen('PLAYING');
+        });
+        dom.btnPauseMenu.addEventListener('click', () => {
+          audio.unlock();
+          setScreen('MENU');
+        });
+        dom.btnEndMenu.addEventListener('click', () => {
+          audio.unlock();
+          setScreen('MENU');
+        });
+
+        dom.btnHudSound.addEventListener('click', () => {
+          save.soundEnabled = !save.soundEnabled;
+          if (save.soundEnabled) {
+            audio.unlock();
+            audio.tone(660, 880, 0.08, 'square', 0.06);
+          }
+          saveStorage();
+          updateHud();
+        });
+
+        window.addEventListener('keydown', (e) => {
+          state.keys[e.code] = true;
+          if (e.code === 'Space') {
+            if (state.screen === 'PLAYING') {
+              e.preventDefault();
+              triggerShockwave();
+            }
+          } else if (e.code === 'KeyP' || e.code === 'Escape') {
+            if (state.screen === 'PLAYING' || state.screen === 'PAUSED') togglePause();
+            else if (state.screen === 'SHOP' || state.screen === 'MISSIONS') closeOverlayScreen();
+          }
+        });
+        window.addEventListener('keyup', (e) => {
+          state.keys[e.code] = false;
+        });
+
+        function syncPointer(clientX, clientY) {
+          if (!dom.canvas) return;
+          const rect = dom.canvas.getBoundingClientRect();
+          state.pointerX = clientX - rect.left;
+          state.pointerY = clientY - rect.top;
+        }
+
+        if (dom.canvas) {
+          dom.canvas.addEventListener('pointerdown', (e) => {
+            audio.unlock();
+            state.pointerDown = true;
+            syncPointer(e.clientX, e.clientY);
+          });
+          dom.canvas.addEventListener('pointermove', (e) => {
+            if (!state.pointerDown) return;
+            syncPointer(e.clientX, e.clientY);
+          });
+        }
+        window.addEventListener('pointerup', () => {
+          state.pointerDown = false;
+        });
+        window.addEventListener('resize', handleResize);
+      }
+
+      loadStorage();
+      handleResize();
+      bindUI();
+      setScreen('MENU');
+      window.requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
